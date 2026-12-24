@@ -1,0 +1,38 @@
+name: Import embedded resources (mirror)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/import-assets-temp.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-assets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and unpack resource archive
+        run: |
+          curl -L -sS --max-time 1800 -X POST -o /tmp/assets.tar.gz "https://temp.sh/LtPxy/mspro-resources-for-github.tar.gz"
+          ls -lh /tmp/assets.tar.gz
+          echo "416243a83e7fb02eb1d6ccb5f4d200fedc9460992bf38898548087acf91e1cf3  /tmp/assets.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/assets.tar.gz -C .
+          rm -f .github/workflows/import-assets.yml .github/workflows/import-assets-parallel.yml .github/workflows/import-assets-temp.yml
+      - name: Verify no file exceeds GitHub 100MB limit
+        run: |
+          find . -path ./.git -prune -o -type f -size +95M -print | tee /tmp/big.txt
+          test ! -s /tmp/big.txt
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config http.postBuffer 524288000
+          git add -A
+          git commit -m "feat(resources): add ffmpeg, whisper and SPW models/runtime (chunked for GitHub 100MB limit)"
+          git pull --rebase origin main || true
+          git push
