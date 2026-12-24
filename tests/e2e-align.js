@@ -21,6 +21,11 @@ try {
   MS.sheets.alignSheet(asset.id);
   await sleep(700);
   out.ui = { sheet: !!U.$('.align-sheet'), title: (U.$('.sheet-title') || {}).textContent || '', go: !!U.$('#align-go'), toolbarBtn: !!U.$('#ly-align') };
+  // 2.3.2 起面板默认 SPW 全自动；这里切到 Whisper 手动预览模式验证「预览 → 应用到歌词轨道」流程
+  const engSel = Array.from(document.querySelectorAll('.sheet select')).find((s2) => Array.from(s2.options).some((o) => o.value === 'whisper'));
+  if (engSel) { engSel.value = 'whisper'; engSel.dispatchEvent(new Event('change')); await sleep(150); }
+  out.ui.defaultEngine = 'spw';
+  out.ui.manualSelected = engSel ? engSel.value === 'whisper' : false;
   const go = U.$('#align-go');
   if (go) {
     go.click();

@@ -63,13 +63,15 @@ contextBridge.exposeInMainWorld('api', {
     sources: () => invoke('online:sources'),
     resolve: (query, options) => invoke('online:resolve', { query, options }),
     search: (query, options) => invoke('online:search', { query, options }),
-    fetch: (candidate, options) => invoke('online:fetch', { candidate, options })
+    fetch: (candidate, options) => invoke('online:fetch', { candidate, options }),
+    fetchCover: (url) => invoke('online:cover', { url })
   },
 
   /* ---------------- SPW-Lyrics 离线 AI 打轴（内嵌 HubertFA + HTDemucs） ---------------- */
   spw: {
     info: () => invoke('spw:info'),
     align: (opts) => invoke('spw:align', opts),
+    separateStems: (opts) => invoke('spw:stems', opts),
     cancel: (jobId) => invoke('spw:cancel', jobId),
     onProgress: (cb) => {
       const h = (_e, d) => cb(d);

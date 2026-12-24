@@ -16,7 +16,8 @@
     init() {
       if (this._inited) return;
       this._inited = true;
-      this.els = { page: U.$('#mixer'), wrap: U.$('#mixer-wrap'), btnGroup: U.$('#mixer-add-group'), btnReset: U.$('#mixer-reset') };
+      this.els = { page: U.$('#mixer'), wrap: U.$('#mixer-wrap'), btnGroup: U.$('#mixer-add-group'), btnReset: U.$('#mixer-reset'), btnStems: U.$('#mixer-split-stems') };
+      if (this.els.btnStems) this.els.btnStems.addEventListener('click', () => MS.stems && MS.stems.splitFromMixer());
       if (this.els.btnGroup) this.els.btnGroup.addEventListener('click', () => MS.sheets && MS.sheets.newGroupSheet(null));
       if (this.els.btnReset) this.els.btnReset.addEventListener('click', () => {
         if (!S.project) return;
@@ -78,7 +79,7 @@
       st.append(
         U.el('div', { class: 'ms-color', style: { background: 'var(--accent)' } }),
         U.el('div', { class: 'ms-name', text: '主输出', style: { fontWeight: '700' } }),
-        U.el('div', { class: 'ms-pan' }, [U.el('span', { html: MS.icon('speaker', 12), style: { flex: 'none', color: 'var(--text-3)' } }), U.el('span', { text: 'MASTER' })]),
+        U.el('div', { class: 'ms-pan' }, [U.el('span', { class: 'ms-pan-ic', html: MS.icon('speaker', 12) }), U.el('span', { class: 'ms-pan-tag', text: 'MASTER' })]),
         U.el('div', { class: 'ms-fader' }, fader),
         db, meters
       );
@@ -103,7 +104,7 @@
       const db = U.el('div', { class: 'ms-db', text: this.dbText(g.volume == null ? 1 : g.volume) });
       const bm = U.el('button', { class: `th-btn m${g.muted ? ' on' : ''}`, text: 'M', title: '分组静音' });
       const bs = U.el('button', { class: `th-btn s${g.solo ? ' on' : ''}`, text: 'S', title: '分组独奏' });
-      st.append(color, name, U.el('div', { class: 'ms-pan' }, [U.el('span', { text: 'GROUP', style: { flex: '1', textAlign: 'center', color: 'var(--text-3)' } })]), U.el('div', { class: 'ms-fader' }, fader), db, U.el('div', { class: 'ms-btns' }, [bm, bs]));
+      st.append(color, name, U.el('div', { class: 'ms-pan' }, [U.el('span', { class: 'ms-pan-tag', text: 'GROUP' })]), U.el('div', { class: 'ms-fader' }, fader), db, U.el('div', { class: 'ms-btns' }, [bm, bs]));
       this._live.set('g:' + g.id, { fader, db, bm, bs, get: () => g });
       fader.addEventListener('input', () => {
         g.volume = parseFloat(fader.value);
@@ -122,7 +123,7 @@
       if (S.selection.trackId === tr.id) st.classList.add('selected');
       const color = U.el('div', { class: 'ms-color', style: { background: tr.color } });
       const name = U.el('div', { class: 'ms-name', text: tr.name, title: tr.name });
-      const pan = U.el('input', { type: 'range', min: '-1', max: '1', step: '0.01', value: String(tr.pan || 0) });
+      const pan = U.el('input', { type: 'range', min: '-1', max: '1', step: '0.01', value: String(tr.pan || 0), title: '声像（双击居中）', 'aria-label': '声像' });
       pan.style.setProperty('--pct', Math.round(((tr.pan || 0) + 1) / 2 * 100) + '%');
       const panTxt = U.el('span', { text: this.panText(tr.pan || 0) });
       const fader = U.el('input', { type: 'range', min: '0', max: '1.5', step: '0.01', value: String(tr.volume == null ? 1 : tr.volume), title: '轨道音量（双击归零 dB）' });

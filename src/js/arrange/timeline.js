@@ -519,6 +519,7 @@
         items.push('-', { label: '音轨分组', icon: 'group', submenu: gsub });
       }
       if (tr.type === 'midi') items.push('-', { label: '在钢琴卷帘中编辑', icon: 'piano', action: () => { if (MS.app) MS.app.openBottom('piano'); } });
+      if (tr.type === 'lyrics') items.push('-', { label: '清空歌词轨道', icon: 'trash', danger: true, disabled: !p.lyrics.length, action: () => { if (MS.lyricEditor) MS.lyricEditor.clearAll(); } });
       items.push('-', { label: '删除音轨', icon: 'trash', danger: true, disabled: tr.type === 'lyrics', action: async () => {
         if (tr.type === 'lyrics') return;
         const cnt = p.clips.filter((c) => c.trackId === tr.id).length + p.midiClips.filter((c) => c.trackId === tr.id).length;
@@ -1158,6 +1159,36 @@
       if (cur !== this._hoverCursor) { this._hoverCursor = cur; this.els.canvas.style.cursor = cur; }
     },
 
+    /** 拖动播放头时若指针靠近标尺左右边缘，持续滚动时间轴工作区并同步播放头位置 */
+    startScrubAutoScroll(d) {
+      const tick = () => {
+        if (!this.drag || this.drag !== d || d.mode !== 'scrub') return;
+        const W = this.W || 0;
+        if (!W) { d.raf = requestAnimationFrame(tick); return; }
+        const x = d.x != null ? d.x : 0;
+        const margin = Math.min(72, Math.max(28, W * 0.14));
+        let speed = 0;
+        if (x > W - margin) {
+          const k = Math.min(2.5, (x - (W - margin)) / margin);
+          speed = 5 + k * 14;
+        } else if (x < margin) {
+          const k = Math.min(2.5, (margin - x) / margin);
+          speed = -(5 + k * 14);
+        }
+        if (speed) {
+          const maxScroll = Math.max(0, this.scrollExtent() - W);
+          const before = S.view.scrollX;
+          const next = U.clamp(before + speed, 0, maxScroll);
+          if (Math.abs(next - before) > 0.01) {
+            this.scrollTo(next, S.view.scrollY);
+            this.setPlayhead(this.snap(Math.max(0, this.tOf(x)), d.free));
+          }
+        }
+        d.raf = requestAnimationFrame(tick);
+      };
+      d.raf = requestAnimationFrame(tick);
+    },
+
     /* ------------------------------ 标尺事件 ------------------------------ */
     bindRuler() {
       const cv = this.els.ruler;
@@ -1197,11 +1228,13 @@
           this.draw(); this.drawRuler();
           return;
         }
-        // 拖动播放头
+        // 拖动播放头（靠近左右边缘时工作区自动跟随滚动）
         const before = MS.audio.playing;
-        this.drag = { mode: 'scrub', wasPlaying: before };
+        const d = { mode: 'scrub', wasPlaying: before, x, free: e.shiftKey, raf: 0 };
+        this.drag = d;
         if (before) MS.audio.pause();
         this.setPlayhead(this.snap(this.tOf(x), e.shiftKey));
+        this.startScrubAutoScroll(d);
       });
       cv.addEventListener('pointermove', (e) => {
         const { x, y } = pos(e);
@@ -1216,7 +1249,7 @@
         const d = this.drag;
         const free = e.shiftKey;
         const t = Math.max(0, this.tOf(x));
-        if (d.mode === 'scrub') { this.setPlayhead(this.snap(t, free)); }
+        if (d.mode === 'scrub') { d.x = x; d.free = free; this.setPlayhead(this.snap(t, free)); }
         else if (d.mode === 'loop-new') {
           const end = this.snap(t, free);
           p.loop.start = Math.max(0, Math.min(d.anchor, end));
@@ -1241,6 +1274,7 @@
       const end = (e) => {
         const d = this.drag;
         if (!d) return;
+        if (d.raf) { try { cancelAnimationFrame(d.raf); } catch {} d.raf = 0; }
         try { cv.releasePointerCapture(e.pointerId); } catch {}
         this.drag = null;
         if (d.mode === 'scrub' && d.wasPlaying) { MS.audio.play(S.view.playhead); }

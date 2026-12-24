@@ -348,7 +348,7 @@
       if (!p.lyrics.length) { MS.toast('还没有歌词可以写入', 'warn'); return; }
       const withPath = S.assets.filter((a) => a.path);
       const body = U.el('div', { class: 'exp-layout' });
-      const opts = { assetId: (withPath[0] || {}).id || null, mode: 'copy', sylt: true, ttml: false, txxx: true };
+      const opts = { assetId: (withPath[0] || {}).id || null, mode: 'copy', sylt: true, ttml: false, txxx: true, onlineMeta: true };
       // 默认选中内嵌来源或选中片段素材
       if (p.lyricMeta.embedSource) { const a = withPath.find((x) => x.path === p.lyricMeta.embedSource); if (a) opts.assetId = a.id; }
       const selClips = MS.selectedClips(); if (selClips.length) { const a = withPath.find((x) => x.id === selClips[0].assetId); if (a) opts.assetId = a.id; }
@@ -357,18 +357,20 @@
       const sel = U.el('select', { class: 'select' });
       withPath.forEach((a) => sel.appendChild(U.el('option', { value: a.id, text: `${a.name}（${(a.ext || '').toUpperCase()}）` })));
       const status = U.el('div', { class: 'hint', text: '' });
-      card1.append(rowEl('目标音频文件', '将歌词写入该文件的标签（原文件默认不会被修改）', sel), status);
+      const metaPreview = U.el('div', { class: 'hint', text: '' });
+      card1.append(rowEl('目标音频文件', '将歌词与歌曲信息写入该文件的标签（另存新文件不改原文件）', sel), status, metaPreview);
       body.appendChild(card1);
 
       const card2 = U.el('div', { class: 'exp-card' });
       card2.append(
-        rowEl('保存方式', '覆盖原文件前会自动创建 .bak 备份', segEl([{ label: '另存为新文件', value: 'copy' }, { label: '写回原文件（覆盖）', value: 'overwrite' }], opts.mode, (v) => { opts.mode = v; })),
+        rowEl('保存方式', '写回原文件采用「临时文件写入 → 读回校验 → 原子替换」事务式流程，失败不会改动原文件；不再生成永久 .bak 伴随文件', segEl([{ label: '另存为新文件', value: 'copy' }, { label: '写回原文件（覆盖）', value: 'overwrite' }], opts.mode, (v) => { opts.mode = v; })),
         rowEl('同步歌词 SYLT', 'MP3：除 LRC 文本帧外再写入逐行带毫秒时间的 SYLT 帧（部分播放器支持）', switchEl(opts.sylt, (v) => { opts.sylt = v; })),
         rowEl('TTML 逐字歌词', '仅 M4A / MP4 有效：写入 Apple Music 风格 TTML（©lyr），替代普通 LRC', switchEl(opts.ttml, (v) => { opts.ttml = v; })),
-        rowEl('TXXX 扩展帧', 'MP3：额外写入 TXXX:LYRICS / UNSYNCEDLYRICS 帧，兼容更多播放器', switchEl(opts.txxx, (v) => { opts.txxx = v; }))
+        rowEl('TXXX 扩展帧', 'MP3：额外写入 TXXX:LYRICS / UNSYNCEDLYRICS 帧，兼容更多播放器', switchEl(opts.txxx, (v) => { opts.txxx = v; })),
+        rowEl('在线补全歌曲信息', '源文件与工程都缺少标题 / 歌手 / 专辑 / 年份 / 封面时，用 SPW-Lyrics 元数据源自动补全（只补缺失项，不覆盖已有属性）', switchEl(opts.onlineMeta, (v) => { opts.onlineMeta = v; }))
       );
       body.appendChild(card2);
-      const hint = U.el('div', { class: 'hint', text: '写入内容：USLT / ©lyr / LYRICS（LRC 时间轴歌词）+ 标题 / 歌手 / 专辑 / 年份 / 流派 / 备注 / 封面（若已设置）。FLAC 写入 LYRICS + UNSYNCEDLYRICS 并保留原有字段；Ogg 写入 Vorbis Comment + METADATA_BLOCK_PICTURE；WAV 写入 ID3 chunk；APEv2（.ape）为只读格式。' });
+      const hint = U.el('div', { class: 'hint', text: '写入内容：USLT / SYLT / ©lyr / LYRICS（时间轴歌词）+ 歌曲属性。歌曲属性以源文件已有标签为底，仅用工程里已填写的非空字段覆盖；未填写的标题 / 歌手 / 专辑 / 年份 / 流派 / 备注 / 封面全部沿用源文件，标题留空时回退为音频文件名，不会写成“未命名工程”。FLAC / Ogg 保留其它自有字段；WAV 写入 ID3 chunk；APEv2（.ape）为只读格式。' });
       body.appendChild(hint);
 
       let curInfo = null;
@@ -376,10 +378,16 @@
         const a = withPath.find((x) => x.id === sel.value);
         if (!a) return;
         status.textContent = '正在检查文件标签…';
+        metaPreview.textContent = '';
         curInfo = await window.api.tags.read(a.path);
         if (curInfo && curInfo.ok) {
           status.textContent = `${fmtTagValue(curInfo)} · ${curInfo.writable === false ? '⚠ 此格式为只读，无法写回' : '✓ 支持写回内嵌歌词'}`;
           status.style.color = curInfo.writable === false ? 'var(--orange)' : 'var(--text-3)';
+          const m = MS.exporter.buildTagMeta({ sylt: opts.sylt, ttml: opts.ttml, txxx: opts.txxx });
+          MS.exporter.syncMetaWithSource && MS.exporter.syncMetaWithSource(m, curInfo, a.path);
+          const st = curInfo.tags || {};
+          const pick = (k) => m[k] || st[k] || '';
+          metaPreview.textContent = `写回后的歌曲属性预览 · 标题：${pick('title') || a.name.replace(/\.[^.]+$/, '')} · 歌手：${pick('artist') || '（沿用原值/空）'} · 专辑：${pick('album') || '（沿用原值/空）'} · 封面：${(m.cover === '' ? '移除' : (m.cover || (curInfo.cover ? '保留原封面' : '无')))}`;
         } else status.textContent = '读取失败：' + ((curInfo && curInfo.error) || '');
       }
       sel.addEventListener('change', () => { opts.assetId = sel.value; refreshStatus(); });
@@ -394,13 +402,19 @@
             if (!a) { MS.toast('没有可写入的本地音频文件', 'warn'); return false; }
             if (curInfo && curInfo.writable === false) { MS.toast('该文件格式为只读（APEv2 等），无法写回', 'error'); return false; }
             const meta = MS.exporter.buildTagMeta({ sylt: opts.sylt, ttml: opts.ttml, txxx: opts.txxx });
+            MS.exporter.syncMetaWithSource && MS.exporter.syncMetaWithSource(meta, curInfo, a.path);
+            let enrichedInfo = null;
+            if (opts.onlineMeta) {
+              try { enrichedInfo = await MS.exporter.enrichTagMetaFromOnline(meta, curInfo, { path: a.path, duration: a.duration }); }
+              catch { enrichedInfo = null; }
+            }
+            if (MS.meta) { meta.title = MS.meta.stripV0(meta.title); meta.artist = MS.meta.stripV0(meta.artist); }
             const dir = window.api.pathAPI.dirname(a.path);
             const base = window.api.pathAPI.basename(a.path, window.api.pathAPI.extname(a.path));
             const ext = window.api.pathAPI.extname(a.path) || '.mp3';
             let dest;
             if (opts.mode === 'overwrite') {
-              const bak = a.path + '.bak';
-              try { await window.api.copyFile(a.path, bak); } catch (e) { MS.toast('创建备份失败：' + e.message, 'error'); return false; }
+              // 不再生成 .bak 伴随文件：主进程采用临时文件写入 → 读回校验 → 原子替换，失败不改动原文件
               dest = a.path;
             } else {
               dest = await window.api.saveDialog({ title: '另存为带内嵌歌词的音频', defaultPath: window.api.pathAPI.join(dir, `${base}（带歌词）${ext}`), filters: [{ name: '音频文件', extensions: [ext.replace('.', '')] }] });
@@ -408,9 +422,8 @@
             }
             const res = await window.api.tags.write(a.path, dest, meta);
             if (!res || !res.ok) { MS.toast('写入失败：' + ((res && res.error) || '未知错误'), 'error'); return false; }
-            const extra = [];
-            if (res.written) extra.push(Object.keys(res.written).join(', '));
-            MS.toast(`已写入内嵌歌词 → ${window.api.pathAPI.basename(dest)}`, 'success', 3200);
+            const enrichedNote = enrichedInfo && enrichedInfo.enriched ? `（在线补全：${enrichedInfo.fields.join(' / ')}${enrichedInfo.source ? ' · ' + enrichedInfo.source : ''}）` : '';
+            MS.toast(`已写入内嵌歌词与歌曲属性 → ${window.api.pathAPI.basename(dest)}${enrichedNote}`, 'success', 3600);
             if (MS.app) { MS.app.log('写入内嵌歌词', dest, res); }
             window.api.showItem(dest);
             return true;
@@ -1047,18 +1060,23 @@
         const c = tr && p.clips.find((x) => x.trackId === tr.id);
         return c ? c.assetId : (audioAssets[0] || {}).id;
       })();
-      const state = { mode: 'single', busy: false, singleResult: null, singleAsset: null, batchResults: [], applyMode: 'replace', engine: 'whisper' };
+      const state = { mode: 'single', busy: false, singleResult: null, singleAsset: null, batchResults: [], applyMode: 'replace', engine: 'spw', fullAuto: true };
       const body = U.el('div', { class: 'exp-layout align-sheet' });
 
       /* ---------- 模式 ---------- */
       const modeSeg = segEl([{ label: '单曲对齐', value: 'single' }, { label: '批量对齐', value: 'batch' }], 'single', (v) => { state.mode = v; syncMode(); });
       const engineSel = selectEl([
-        { value: 'whisper', label: 'Whisper 模型对齐（默认）' },
-        { value: 'spw', label: 'SPW 离线 AI 打轴（内嵌 HubertFA + HTDemucs）' }
-      ], state.engine, (v) => { state.engine = v; }, 'select');
+        { value: 'spw', label: 'SPW 全自动打轴（默认 · HubertFA + HTDemucs + 逐字）' },
+        { value: 'whisper', label: 'Whisper 手动对齐（高级 · 仅预览）' }
+      ], state.engine, (v) => { state.engine = v; state.fullAuto = v === 'spw'; syncFooterLabel(); }, 'select');
+      const oAutoWrite = { v: true };
+      const autoBtn = U.el('button', { class: 'btn btn-sm btn-primary', text: '一键全自动打轴', title: 'SPW 离线 AI 打轴 + 在线歌词源 + 模型逐字时间：自动载入歌词轨、自动写回原文件、自动填右侧歌曲信息并生成独立人声/伴奏轨' });
+      const engineWrap = U.el('div', { class: 'exp-inline', style: { gap: '6px', flexWrap: 'wrap' } }, [engineSel, autoBtn]);
       const topCard = U.el('div', { class: 'exp-card' }, [
-        rowEl('对齐模式', '模型识别歌词时间轴 → 以内嵌歌词文本为权威、时间轴为可调权重 → 人声起音与能量段尾贴合歌曲', modeSeg),
-        rowEl('对齐引擎', 'Whisper：以内嵌/在线歌词文本 + 时间权重 + whisper 识别融合；SPW 离线 AI 打轴：内嵌 HubertFA 歌声对齐 + HTDemucs 人声分离，纯歌词文本驱动，每首约 1–2 分钟（CPU）', engineSel)
+        rowEl('对齐模式', '全自动打轴：在线歌词源自动补全歌词文本 → SPW 离线 AI 打轴（内嵌歌词作文本权威，逐行定位起止时间并推导逐字时间）→ 自动贴合人声起音与能量段尾', modeSeg),
+        rowEl('对齐引擎', '默认全自动：SPW 离线 AI 打轴（内嵌 HubertFA 歌声对齐 + HTDemucs 人声分离），每首约 1–2 分钟（CPU），无需再点第二次；Whisper 仅作为高级手动预览模式保留', engineWrap),
+        rowEl('全自动打轴', '点击底部「全自动对齐 / 全自动批量对齐」即执行：在线歌词补全 → SPW 打轴 → 自动载入歌词轨 → 自动写回原文件并清理标题中的「(V0)」/ 歌手前缀 → 自动填写右侧歌曲信息 → 自动生成独立「人声」「伴奏」音轨（混音台分别调音量）', U.el('span', { class: 'hint', text: '默认已开启 · 也可点上方「一键全自动打轴」' })),
+        rowEl('全自动写回歌曲信息', '全自动打轴完成后，把歌词写回原音频文件；原有标题 / 歌手 / 专辑 / 年份 / 流派 / 封面全部保留并自动清理 (V0) 等脏标题，缺失项用在线元数据源补全并同步填到右侧「工程 · 歌曲信息」；临时文件读回校验后原子替换，不生成 .bak', switchEl(oAutoWrite.v, (v) => { oAutoWrite.v = v; }))
       ]);
       body.appendChild(topCard);
 
@@ -1133,7 +1151,7 @@
       }
       refreshCount();
       const batchCard = U.el('div', { class: 'exp-card' }, [
-        rowEl('待处理歌曲', '逐首执行「内嵌歌词 + 模型识别 + 人声对齐」；每首完成后可单独载入或统一导出 LRC', U.el('div', { class: 'exp-inline', style: { gap: '6px' } }, [
+        rowEl('待处理歌曲', '逐首执行「内嵌/在线歌词 + 模型对齐 + 逐字时间」；每首完成后可单独载入或统一导出 LRC；点「全自动打轴」会按上方开关批量写回原文件（歌词 + 歌曲属性）', U.el('div', { class: 'exp-inline', style: { gap: '6px' } }, [
           U.el('button', { class: 'btn btn-sm', text: '全选', onclick: () => checkAll(true) }),
           U.el('button', { class: 'btn btn-sm', text: '全不选', onclick: () => checkAll(false) }),
           batchCount
@@ -1178,6 +1196,10 @@
         const isSpw = !!(st.spw && st.spw.used);
         addChip(`匹配 ${st.matched.total}/${st.lines} 行`, st.matched.ratio >= 0.85 ? 'good' : 'warn');
         if (isSpw) addChip(`SPW 离线打轴 · HubertFA+HTDemucs${st.spw.mode ? ' · ' + (st.spw.mode === 'anchored' ? '锚定窗口细化' : '全曲自由对齐') : ''}${st.spw.elapsed != null ? ' · ' + Math.round(st.spw.elapsed) + 's' : ''}`, 'good');
+        const wtCount = res.lines.filter((l) => Array.isArray(l.words) && l.words.length > 1).length;
+        if (wtCount) addChip(`逐字时间 ${wtCount} 行${isSpw && st.spw.wordTimed ? '（模型路径推导）' : ''}`, 'good');
+        if (res.writeBack) addChip(res.writeBack.ok ? `已写回原文件${res.writeBack.verified ? ' · 读回校验通过' : ''}${res.writeBack.onlineMeta && res.writeBack.onlineMeta.fields ? ' · 在线补全 ' + res.writeBack.onlineMeta.fields.join('/') : ''}` : `写回失败：${res.writeBack.error || ''}`, res.writeBack.ok ? 'good' : 'warn');
+        if (res.stems || (st.spw && st.spw.stems)) addChip('已生成独立「人声」「伴奏」轨（混音台分别调音量）', 'good');
         else {
           if (st.matched.local) addChip(`局部补识别 ${st.matched.local} 行`, 'good');
           if (st.matched.interpolated) addChip(`插值 ${st.matched.interpolated} 行`, 'warn');
@@ -1237,7 +1259,11 @@
         return true;
       }
 
-      function showSingleFooter() {
+      function showSingleFooter(applied = false) {
+        if (applied) {
+          sheet.setFooter([{ label: '完成', primary: true, close: true, onClick: () => {} }]);
+          return;
+        }
         sheet.setFooter([
           { label: '关闭', onClick: () => {} },
           { label: '应用到歌词轨道', primary: true, onClick: () => {
@@ -1255,6 +1281,8 @@
         if (state.busy) return;
         const asset = audioAssets.find((a) => a.id === sel.value);
         if (!asset) { MS.toast('请先导入音频素材', 'warn'); return; }
+        const isFullAuto = !!state.fullAuto;
+        const doWrite = isFullAuto && oAutoWrite.v && state.mode === 'single';
         state.busy = true;
         state.singleResult = null; state.singleAsset = asset;
         singleResultBox.classList.add('hidden'); singleResultBox.innerHTML = '';
@@ -1264,7 +1292,7 @@
         const opts = {
           language: langSel.value, prompt: promptInp.value.trim() || undefined,
           embeddedWeight: weight, useEmbedded: oUseEmb.v, reAsr: oReAsr.v, snap: oSnap.v, maxLocalGaps: 6,
-          onlineLyrics: oOnline.v, onlineMode, engine: state.engine
+          onlineLyrics: oOnline.v, onlineMode, engine: state.engine, saveStems: isFullAuto
         };
         try {
           const res = await A.alignAsset(asset, opts, null);
@@ -1272,16 +1300,50 @@
           renderSingleResult(res);
           progLabel.textContent = `对齐完成：${res.lines.length} 行 · 匹配 ${res.stats.matched.total}/${res.lines.length}`;
           progFill.style.width = '100%';
-          showSingleFooter();
-          MS.toast(`歌词对齐完成：${res.lines.length} 行，匹配 ${res.stats.matched.total}/${res.lines.length}`, 'success', 3400);
+          if (isFullAuto) {
+            let appliedOk = false, stemsOk = false;
+            try {
+              MS.meta && MS.meta.applyAlignMeta(res, asset, { reveal: true });
+              appliedOk = applyResult(res, asset.name);
+              if (appliedOk) progLabel.textContent = `全自动打轴完成并载入歌词轨：${res.lines.length} 行`;
+              if (doWrite) {
+                progLabel.textContent = '正在写回音频文件（歌词 + 歌曲属性）…';
+                res.writeBack = await MS.exporter.writeResultBack(asset.path, res.lines, { sylt: true, txxx: true, onlineMeta: true, duration: asset.duration || res.duration || 0 });
+                if (res.writeBack && res.writeBack.ok) {
+                  try { MS.meta && MS.meta.applyToProject(MS.meta.fromSource({ ok: true, tags: res.writeBack.tags || {} }, asset.path), { onlyEmpty: true, reveal: false }); } catch {}
+                }
+                renderSingleResult(res);
+              }
+              if (MS.stems && (res.stems || (res.stats && res.stats.spw && res.stats.spw.stems))) {
+                progLabel.textContent = '正在生成独立的「人声」「伴奏」音轨…';
+                const sr = await MS.stems.ensureTracksFromResult(res, asset);
+                stemsOk = !!(sr && sr.ok);
+                if (stemsOk) renderSingleResult(res);
+              }
+              if (doWrite && res.writeBack && res.writeBack.ok) {
+                progLabel.textContent = `全自动完成：${res.lines.length} 行 · 已写回原文件${res.writeBack.verified ? '（读回校验通过）' : ''}${stemsOk ? ' · 已生成独立人声 / 伴奏轨' : ''}`;
+                MS.toast(`全自动打轴完成：已载入歌词、清理并写回歌曲属性${stemsOk ? '，混音台已生成独立「人声」「伴奏」轨' : ''}`, 'success', 4200);
+              } else if (doWrite) {
+                progLabel.textContent = `全自动完成：${res.lines.length} 行 · 写回失败：${(res.writeBack && res.writeBack.error) || ''}`;
+                MS.toast('歌词已载入，但写回失败：' + ((res.writeBack && res.writeBack.error) || ''), 'warn', 4600);
+              } else {
+                MS.toast(`全自动打轴完成并载入歌词轨：${res.lines.length} 行${stemsOk ? ' · 已生成独立人声 / 伴奏轨' : ''}`, 'success', 3600);
+              }
+            } catch (e2) { console.warn('[align full-auto]', e2); }
+            showSingleFooter(true);
+          } else {
+            showSingleFooter(false);
+            MS.toast(`歌词对齐完成：${res.lines.length} 行，匹配 ${res.stats.matched.total}/${res.lines.length}`, 'success', 3400);
+          }
         } catch (e) {
           console.error('[align]', e);
           progFill.style.width = '0%';
           progLabel.textContent = '对齐失败：' + (e && e.message ? e.message : String(e));
           MS.toast('歌词对齐失败：' + (e && e.message ? e.message : String(e)), 'error', 5200);
-          if (goBtn) { goBtn.disabled = false; goBtn.textContent = '开始对齐'; }
+          if (goBtn) { goBtn.disabled = false; goBtn.textContent = '全自动对齐'; }
         } finally {
           state.busy = false;
+          state.fullAuto = false;
         }
       }
 
@@ -1296,13 +1358,18 @@
           const row = U.el('div', { class: 'align-asset-row' });
           row.append(
             U.el('span', { class: 'align-badge ' + (r.ok ? 'local' : 'warn'), text: r.ok ? '完成' : '失败' }),
-            U.el('span', { class: 'ar-name', title: r.error || r.assetName, text: r.assetName + (r.ok ? ` · ${r.count} 行 · 匹配 ${r.stats.matched.total}/${r.stats.lines}${r.embeddedSource === 'online' ? ' · 在线歌词 ' + ((r.stats.online && r.stats.online.sourceName) || r.onlineSource || '') : ''}` : ' · ' + (r.error || '失败')) })
+            U.el('span', { class: 'ar-name', title: r.error || r.assetName, text: r.assetName + (r.ok ? ` · ${r.count} 行 · 匹配 ${r.stats.matched.total}/${r.stats.lines}${r.embeddedSource === 'online' ? ' · 在线歌词 ' + ((r.stats.online && r.stats.online.sourceName) || r.onlineSource || '') : ''}${r.writeBack ? (r.writeBack.ok ? ' · 已写回原文件' + (r.writeBack.verified ? '（校验通过）' : '') : ' · 写回失败：' + (r.writeBack.error || '')) : ''}` : ' · ' + (r.error || '失败')) })
           );
           if (r.ok && r.lines && r.lines.length) {
             const b = U.el('button', { class: 'btn btn-sm', text: '载入', title: '把这首歌曲的对齐结果载入当前工程歌词轨道（可撤销）' });
-            b.addEventListener('click', () => {
+            b.addEventListener('click', async () => {
               state.applyMode = 'replace';
-              if (applyResult({ ...r, usedEmbedded: r.usedEmbedded, assetName: r.assetName }, r.assetName)) MS.toast(`已载入「${r.assetName}」的对齐结果（${r.count} 行）`, 'success', 2800);
+              const asset = S.assets.find((x) => x.id === r.assetId) || { id: r.assetId, name: r.assetName, path: r.path };
+              MS.meta && MS.meta.applyAlignMeta(r, asset, { reveal: true });
+              if (applyResult({ ...r, usedEmbedded: r.usedEmbedded, assetName: r.assetName }, r.assetName)) {
+                if (MS.stems && r.stems) { try { await MS.stems.ensureTracksFromResult(r, asset); } catch {} }
+                MS.toast(`已载入「${r.assetName}」的对齐结果（${r.count} 行）`, 'success', 2800);
+              }
             });
             row.appendChild(b);
           }
@@ -1341,10 +1408,11 @@
         return false;
       }
 
-      async function runBatch() {
+      async function runBatch(fullAuto = false) {
         if (state.busy) return;
         const ids = batchAssets.filter((a) => selSet.has(a.id)).map((a) => a.id);
         if (!ids.length) { MS.toast('请至少勾选一首歌曲', 'warn'); return; }
+        const doWrite = (fullAuto || state.fullAuto) && oAutoWrite.v;
         state.busy = true;
         batchResultBox.classList.add('hidden'); batchResultBox.innerHTML = '';
         prog.classList.remove('hidden'); progFill.style.width = '0%'; progLabel.textContent = '批量对齐准备中…';
@@ -1353,14 +1421,23 @@
         const opts = {
           language: langSel.value, prompt: promptInp.value.trim() || undefined,
           embeddedWeight: weight, useEmbedded: oUseEmb.v, reAsr: oReAsr.v, snap: oSnap.v, maxLocalGaps: 6, includeLines: true,
-          onlineLyrics: oOnline.v, onlineMode, engine: state.engine
+          onlineLyrics: oOnline.v, onlineMode, engine: state.engine, saveStems: !!fullAuto
         };
         try {
           const res = await A.alignBatch(ids, opts, null);
+          if (doWrite) {
+            const okRs = (res.results || []).filter((r) => r.ok && r.path && r.lines && r.lines.length);
+            for (let wi = 0; wi < okRs.length; wi++) {
+              const r = okRs[wi];
+              progLabel.textContent = `[${wi + 1}/${okRs.length}] 写回歌词与歌曲属性：${r.assetName}`;
+              r.writeBack = await MS.exporter.writeResultBack(r.path, r.lines, { sylt: true, txxx: true, onlineMeta: true, duration: r.duration || 0 });
+            }
+            res.writeSucceeded = okRs.filter((r) => r.writeBack && r.writeBack.ok).length;
+          }
           renderBatchResults(res);
           progFill.style.width = '100%';
-          progLabel.textContent = `批量完成：成功 ${res.succeeded} / ${res.total} 首`;
-          MS.toast(`批量对齐完成：成功 ${res.succeeded} / ${res.total} 首`, res.failed ? 'warn' : 'success', 3600);
+          progLabel.textContent = `批量完成：成功 ${res.succeeded} / ${res.total} 首${doWrite ? ` · 写回成功 ${res.writeSucceeded || 0} 首` : ''}`;
+          MS.toast(`批量对齐完成：成功 ${res.succeeded} / ${res.total} 首${doWrite ? `，写回 ${res.writeSucceeded || 0} 首` : ''}`, res.failed || (doWrite && res.writeSucceeded !== (res.results || []).filter((r) => r.ok && r.path).length) ? 'warn' : 'success', 4200);
         } catch (e) {
           console.error('[align batch]', e);
           progFill.style.width = '0%';
@@ -1371,30 +1448,46 @@
       }
 
       const sheet = MS.sheet({
-        title: '歌词对齐', subtitle: '模型识别时间轴 × 内嵌歌词权重融合 × 人声起音对齐 · 本地离线', icon: 'wave', width: 680, body,
+        title: '歌词对齐', subtitle: '全自动打轴：在线/内嵌歌词 × SPW HubertFA + HTDemucs × 人声起音对齐 · 本地离线', icon: 'wave', width: 680, body,
         footer: [
           { label: '取消', onClick: () => { if (state.busy) A.cancelBatch(); MS.bus.off('align:progress', onAlignProg); MS.bus.off('align:batch-progress', onAlignProg); } },
-          { label: '开始对齐', primary: true, close: false, id: 'align-go', onClick: () => { runSingle(); return false; } }
+          { label: '全自动对齐', primary: true, close: false, id: 'align-go', onClick: () => { startFullAuto(); return false; } }
         ],
         onClose: () => { MS.bus.off('align:progress', onAlignProg); MS.bus.off('align:batch-progress', onAlignProg); if (state.busy) A.cancelBatch(); }
       });
+
+      function startFullAuto() {
+        if (state.busy) { MS.toast('正在处理中，请稍候…', 'warn'); return; }
+        // 全自动模式：SPW 离线 AI 打轴 + 在线歌词源 + 自动逐字 + 自动载入/写回/填歌曲信息/分离人声伴奏
+        state.engine = 'spw'; engineSel.value = 'spw';
+        oOnline.v = true; onlineMode = 'auto'; onlineModeSel.value = 'auto'; oUseEmb.v = true;
+        state.fullAuto = true;
+        if (state.mode === 'batch') runBatch(true); else runSingle();
+      }
+      autoBtn.addEventListener('click', startFullAuto);
+
+      function syncFooterLabel() {
+        if (state.busy || !sheet) return;
+        const full = state.engine === 'spw';
+        if (state.mode === 'single') {
+          sheet.setFooter([
+            { label: '取消', onClick: () => { MS.bus.off('align:progress', onAlignProg); MS.bus.off('align:batch-progress', onAlignProg); } },
+            { label: full ? '全自动对齐' : '开始对齐（手动预览）', primary: true, close: false, id: 'align-go', onClick: () => { if (full) startFullAuto(); else runSingle(); return false; } }
+          ]);
+        } else {
+          sheet.setFooter([
+            { label: '取消', onClick: () => { MS.bus.off('align:progress', onAlignProg); MS.bus.off('align:batch-progress', onAlignProg); } },
+            { label: full ? '全自动批量对齐' : '开始批量对齐（手动）', primary: true, close: false, id: 'align-batch-go', onClick: () => { if (full) startFullAuto(); else runBatch(false); return false; } }
+          ]);
+        }
+      }
 
       function syncMode() {
         const single = state.mode === 'single';
         singlePane.classList.toggle('hidden', !single);
         batchPane.classList.toggle('hidden', single);
         if (state.busy) return;
-        if (single) {
-          sheet.setFooter([
-            { label: '取消', onClick: () => { MS.bus.off('align:progress', onAlignProg); MS.bus.off('align:batch-progress', onAlignProg); } },
-            { label: '开始对齐', primary: true, close: false, id: 'align-go', onClick: () => { runSingle(); return false; } }
-          ]);
-        } else {
-          sheet.setFooter([
-            { label: '取消', onClick: () => { MS.bus.off('align:progress', onAlignProg); MS.bus.off('align:batch-progress', onAlignProg); } },
-            { label: '开始批量对齐', primary: true, close: false, id: 'align-batch-go', onClick: () => { runBatch(); return false; } }
-          ]);
-        }
+        syncFooterLabel();
       }
       if (preferAssetId) sel.value = preferAssetId;
     },

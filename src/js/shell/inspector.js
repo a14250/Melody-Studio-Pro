@@ -587,7 +587,8 @@
       const r = await window.api.tags.read(a.path);
       if (!r || !r.ok) { MS.toast('读取失败：' + (r && r.error ? r.error : '未知错误'), 'error'); return; }
       if (MS.app) MS.app.checkpoint('读取源音频标签');
-      MS.app.applyTagsToMeta(r, p.meta);
+      MS.app.applyTagsToMeta(r, p.meta, { path: a.path });
+      if (MS.meta) { MS.meta.syncProjectName(p); void MS.meta.enrichProjectOnline({ project: p, timeoutMs: 6000 }).catch(() => {}); }
       MS.app && MS.app.touch();
       this.refresh();
       MS.toast('已从「' + a.name + '」读取标签', 'success');

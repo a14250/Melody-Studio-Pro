@@ -242,6 +242,85 @@ def separate_vocals(stereo, sess, progress=None, cancel_event=None):
 
 
 # --------------------------------------------------------------------------
+# 人声 / 伴奏 WAV 导出（复用 HTDemucs 分离结果，供混音台独立调节音量）
+# --------------------------------------------------------------------------
+def write_stem_wav(path, samples):
+    """把 (n,2) 或 (n,) 的 float32 波形写成 16-bit PCM 立体声 WAV。"""
+    import wave
+    import numpy as np
+    arr = np.asarray(samples, dtype=np.float32)
+    if arr.ndim == 1:
+        arr = np.repeat(arr[:, None], 2, axis=1)
+    if arr.shape[1] == 1:
+        arr = np.repeat(arr, 2, axis=1)
+    arr = np.clip(arr[:, :2], -1.0, 1.0)
+    pcm = (arr * 32767.0).astype('<i2')
+    d = os.path.dirname(os.path.abspath(path))
+    if d and not os.path.isdir(d):
+        os.makedirs(d, exist_ok=True)
+    with wave.open(path, 'wb') as wf:
+        wf.setnchannels(2)
+        wf.setsampwidth(2)
+        wf.setframerate(SR)
+        wf.writeframes(pcm.tobytes())
+    return path
+
+
+def save_stems(stereo, vocals, out_dir):
+    """保存 vocals.wav（人声，居中双声道）与 accompaniment.wav（原曲 - 人声）。"""
+    import numpy as np
+    if not out_dir:
+        raise ValueError('缺少输出目录')
+    os.makedirs(out_dir, exist_ok=True)
+    n = len(stereo)
+    v = np.asarray(vocals, dtype=np.float32)
+    if len(v) < n:
+        v = np.concatenate([v, np.zeros(n - len(v), np.float32)])
+    elif len(v) > n:
+        v = v[:n]
+    voc = np.repeat(v[:, None], 2, axis=1)
+    acc = np.clip(stereo[:n] - voc, -1.0, 1.0)
+    vp = os.path.join(out_dir, 'vocals.wav')
+    ap = os.path.join(out_dir, 'accompaniment.wav')
+    write_stem_wav(vp, voc)
+    write_stem_wav(ap, acc)
+    return {'vocals': vp, 'accompaniment': ap, 'duration': round(n / float(SR), 3)}
+
+
+def separate_stems(audio_path, out_dir, progress=None, cancel_event=None, max_sec=None):
+    """只做人声 / 伴奏分离并导出 WAV（手动“分离人声/伴奏”按钮与 API 调用）。"""
+    info = {'ok': False, 'reason': ''}
+    t0 = time.time()
+    ok, why = available()
+    if not ok:
+        info['reason'] = why
+        return {'ok': False, 'error': why, 'info': info}
+    try:
+        stereo = decode_audio(audio_path, max_sec)
+        if len(stereo) < SR // 10:
+            info['reason'] = '音频过短'
+            return {'ok': False, 'error': '音频过短', 'info': info}
+        demucs, _hfa = _ENGINE.sessions()
+        def prog(f):
+            if progress is not None:
+                try: progress('separate', f)
+                except Exception: pass
+        prog(0.0)
+        vocals = separate_vocals(stereo, demucs, progress=lambda f: prog(f), cancel_event=cancel_event)
+        stems = save_stems(stereo, vocals, out_dir)
+        info['ok'] = True
+        info['elapsed'] = round(time.time() - t0, 2)
+        info['stems'] = stems
+        return {'ok': True, 'vocals': stems['vocals'], 'accompaniment': stems['accompaniment'], 'duration': stems['duration'], 'info': info}
+    except InterruptedError:
+        info['reason'] = '已取消'
+    except Exception as exc:
+        info['reason'] = '%s: %s' % (type(exc).__name__, str(exc)[:160])
+    info['elapsed'] = round(time.time() - t0, 2)
+    return {'ok': False, 'error': info['reason'], 'info': info}
+
+
+# --------------------------------------------------------------------------
 # HubertFA 音素帧推理
 # --------------------------------------------------------------------------
 HFA_CHUNK = 441 * 2000      # 20s 一块，避免整曲一次前向的注意力显存/内存爆炸
@@ -484,9 +563,11 @@ class Lexicon:
         return out or None
 
 
-def _piece_units(text, lex):
-    """把一行歌词切成平铺的音素 id 序列；含不可读字符（韩文等）返回 None。"""
+def _piece_units_spans(text, lex):
+    """把一行歌词切成音素序列，并记录每个可显示词元（汉字 / 拉丁词 / 假名连段）的字符区间与音素区间。
+    返回 (units, spans)；spans 每项为 (char_start, char_end, unit_start, unit_end)。含不可读字符返回 (None, [])。"""
     units = []
+    spans = []
     i = 0
     n = len(text)
     while i < n:
@@ -495,19 +576,23 @@ def _piece_units(text, lex):
             w = m.group(0).lower().replace('\u2019', "'")
             ph = lex.en_phones(w)
             if ph is None:
-                return None
+                return None, []
+            u0 = len(units)
             units.extend(ph)
+            spans.append((m.start(), m.end(), u0, len(units)))
             i = m.end()
             continue
         ch = text[i]
         if _HAN.match(ch):
             r = lex.zh_primary.get(ch)
             if not r:
-                return None
+                return None, []
             ph = lex.zh_phones(r)
             if ph is None:
-                return None
+                return None, []
+            u0 = len(units)
             units.extend(ph)
+            spans.append((i, i + 1, u0, len(units)))
             i += 1
             continue
         if _KANA.match(ch):
@@ -519,13 +604,23 @@ def _piece_units(text, lex):
                 roma = kana_to_romaji(run)
                 ph = lex.ja_phones(roma.replace("'", '')) if roma else None
                 if not ph:
-                    return None
+                    return None, []
+                u0 = len(units)
                 units.extend(ph)
+                spans.append((i, j, u0, len(units)))
             i = max(j, i + 1)
             continue
         # 数字/符号/空白：跳过
         i += 1
-    return units or None
+    if not units:
+        return None, []
+    return units, spans
+
+
+def _piece_units(text, lex):
+    """把一行歌词切成平铺的音素 id 序列；含不可读字符（韩文等）返回 None。"""
+    units, _ = _piece_units_spans(text, lex)
+    return units
 
 
 # --------------------------------------------------------------------------
@@ -537,13 +632,15 @@ _GATE_STRENGTH = 3.0
 _GATE_REF = 0.12
 
 
-def align_starts(lp, rms, line_units, lex, gate=True, hold=True, windows=None):
+def align_starts(lp, rms, line_units, lex, gate=True, hold=True, windows=None, line_spans=None):
     """line_units: {line_idx: [phone_ids, ...]}（按歌词顺序）。
     windows: {line_idx: (lo_sec, hi_sec)} 可选：把该行的音素状态限制在时间窗内（锚定已有时间轴）。
-    返回 {line_idx: 起始秒}；没有任何可对齐行返回 {}。"""
+    line_spans: {line_idx: [(char_start, char_end, unit_start, unit_end), ...]} 可选：用于从 Viterbi 状态路径
+                推导逐词/逐字时间（自动打轴逐字草稿）。
+    返回 {line_idx: 起始秒}；提供 line_spans 时返回 (starts, words_by_line)。"""
     import numpy as np
     if not line_units:
-        return {}
+        return ({}, {}) if line_spans is not None else {}
     ids = [0]
     starts = {}
     owner = [-1]
@@ -616,7 +713,32 @@ def align_starts(lp, rms, line_units, lex, gate=True, hold=True, windows=None):
         w = np.flatnonzero(states >= s0)
         if len(w):
             out[li] = int(w[0]) * 0.01
-    return out
+    if line_spans is None:
+        return out
+    words = {}
+    for li, spans in line_spans.items():
+        s0 = starts.get(li)
+        if s0 is None or not spans:
+            continue
+        n_units = len(line_units.get(li, []))
+        end_state = s0 + n_units
+        ef = int(np.searchsorted(states, end_state, side='left'))
+        line_end = float(min(T, ef)) * 0.01
+        tokens = []
+        for (c0, c1, u0, u1) in spans:
+            st_state = s0 + u0
+            fr = int(np.searchsorted(states, st_state, side='left'))
+            if fr >= T:
+                fr = T - 1
+            tokens.append([c0, c1, max(0.0, float(fr) * 0.01)])
+        line_words = []
+        for k, (c0, c1, st_t) in enumerate(tokens):
+            en_t = tokens[k + 1][2] if k + 1 < len(tokens) else line_end
+            if en_t < st_t:
+                en_t = st_t
+            line_words.append({'s': c0, 'e': c1, 'start': round(st_t, 3), 'end': round(en_t, 3)})
+        words[li] = line_words
+    return out, words
 
 
 # --------------------------------------------------------------------------
@@ -754,7 +876,7 @@ LEAD_SEC = 0.45     # 写回 LRC 的提前量：歌词行比实际起音略早�
 
 
 def align_lyric(lyric, audio_path, lead=LEAD_SEC, progress=None, cancel_event=None,
-                max_sec=None, title='', artist=''):
+                max_sec=None, title='', artist='', stems_dir=None):
     """给歌词重新打轴。返回 {'lyric': 新歌词, 'info': {...}}；失败时 lyric 为原样、info['ok']=False。"""
     info = {'ok': False, 'reason': '', 'lines': 0, 'aligned': 0, 'skipped': 0,
             'shift_median': None, 'shift_max': None, 'elapsed': 0.0, 'mode': ''}
@@ -767,6 +889,7 @@ def align_lyric(lyric, audio_path, lead=LEAD_SEC, progress=None, cancel_event=No
         entries = parse_entries(lyric)
         lex = _ENGINE.lexicon()
         line_units = {}
+        line_spans = {}
         skipped = 0
         for i, e in enumerate(entries):
             if e['kind'] != 'line':
@@ -774,11 +897,12 @@ def align_lyric(lyric, audio_path, lead=LEAD_SEC, progress=None, cancel_event=No
             text = e['text']
             if not text or is_credit_line(text, title, artist):
                 continue
-            u = _piece_units(text, lex)
+            u, spans = _piece_units_spans(text, lex)
             if not u:
                 skipped += 1
                 continue
             line_units[i] = u
+            line_spans[i] = spans
         if not line_units:
             info['reason'] = '没有可对齐的歌词行'
             info['skipped'] = skipped
@@ -802,6 +926,13 @@ def align_lyric(lyric, audio_path, lead=LEAD_SEC, progress=None, cancel_event=No
         vocals = separate_vocals(stereo, demucs,
                                  progress=lambda f: prog('separate', f),
                                  cancel_event=cancel_event)
+        stems = None
+        if stems_dir:
+            try:
+                stems = save_stems(stereo, vocals, stems_dir)
+                info['stems'] = stems
+            except Exception as exc:
+                info['stems_error'] = '%s: %s' % (type(exc).__name__, str(exc)[:120])
         # 人声能量闸门：整曲几乎没有人声（纯音乐 / 伴奏）时打轴只会乱排，直接放弃
         try:
             import numpy as _np
@@ -812,7 +943,7 @@ def align_lyric(lyric, audio_path, lead=LEAD_SEC, progress=None, cancel_event=No
                 if float(_np.mean(_sec > _thr)) < 0.08:
                     info['reason'] = '未检测到人声（疑似纯音乐 / 伴奏），未改动歌词'
                     info['elapsed'] = round(time.time() - t0, 1)
-                    return {'lyric': lyric, 'info': info}
+                    return {'lyric': lyric, 'info': info, 'stems': stems}
         except Exception:
             pass
         prog('asr', 0.0)
@@ -838,17 +969,18 @@ def align_lyric(lyric, audio_path, lead=LEAD_SEC, progress=None, cancel_event=No
                     continue
                 windows[i] = (max(0.0, _ts - 3.0), min(dur, nxt.get(i, _ts + 40.0) + 2.5))
             anchored = 1
-        res = align_starts(lp, rms, line_units, lex, windows=windows)
+        res, word_raw = align_starts(lp, rms, line_units, lex, windows=windows, line_spans=line_spans)
         if anchored and res:
             hit_edge = sum(1 for i, t in res.items()
                            if entries[i]['ts'] is not None and abs(t - entries[i]['ts']) > 2.6)
             if hit_edge > max(2, int(0.25 * len(res))):
-                res = align_starts(lp, rms, line_units, lex)
+                res, word_raw = align_starts(lp, rms, line_units, lex, line_spans=line_spans)
                 anchored = 0
         info['mode'] = 'anchored' if anchored else 'free'
         if not res:
             info['reason'] = '对齐失败（无可定位行）'
-            return {'lyric': lyric, 'info': info}
+            info['stems'] = stems
+            return {'lyric': lyric, 'info': info, 'stems': stems}
         dur = len(stereo) / float(SR)
         times = {}
         for i, st in res.items():
@@ -862,10 +994,30 @@ def align_lyric(lyric, audio_path, lead=LEAD_SEC, progress=None, cancel_event=No
             info['shift_median'] = round(shifts[len(shifts) // 2], 2)
             info['shift_max'] = round(max(abs(x) for x in shifts), 2)
         new_lyric = rebuild_lyric(entries, times)
+        # 逐字时间：跟随行首同样的 lead 提前量，并保证不超出所在行 / 音频；首字时间与行首对齐
+        words_out = {}
+        for li, wl in (word_raw or {}).items():
+            if li not in times:
+                continue
+            line_t = max(0.0, min(dur, times[li]))
+            text = entries[li]['text'] if 0 <= li < len(entries) else ''
+            ws = []
+            for k, w in enumerate(wl):
+                txt = text[w['s']:w['e']]
+                if not txt:
+                    continue
+                st_t = max(line_t, max(0.0, w['start'] - max(0.0, lead)))
+                if k == 0:
+                    st_t = line_t
+                en_t = max(st_t, min(dur, max(0.0, w['end'] - max(0.0, lead))))
+                ws.append({'text': txt, 'start': round(st_t, 3), 'end': round(en_t, 3)})
+            if ws:
+                words_out[li] = ws
+        info['wordLines'] = len(words_out)
         info['aligned'] = len(times)
         info['ok'] = True
         info['elapsed'] = round(time.time() - t0, 1)
-        return {'lyric': new_lyric, 'info': info}
+        return {'lyric': new_lyric, 'info': info, 'words': words_out, 'stems': stems}
     except InterruptedError:
         info['reason'] = '已取消'
     except Exception as exc:  # pragma: no cover

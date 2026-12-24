@@ -826,6 +826,7 @@
     return {
       mode, enabled: true, found: true, lines: cleaned.lines, rawLineCount: rawLines.length, removed: cleaned.removed.length,
       source: res.source || '', sourceName: res.sourceName || res.source || '', candidate: res.candidate || null,
+      metadata: res.metadata || null,
       match: res.match || null, quality: res.quality || 'plain', profile: res.profile || null,
       attempts: (res.attempts || []).map((a) => ({ source: a.source, status: a.status, candidateCount: a.candidateCount, error: a.error || '', durationMs: a.durationMs })),
       durationMs: res.durationMs || 0, cached: !!res.cached
@@ -875,7 +876,10 @@
     report('spw', 12, '正在启动 SPW 离线 AI 打轴（HTDemucs 人声分离 + HubertFA 音素对齐）…');
     let res;
     try {
-      res = await bridge.align({ jobId, audioPath: asset.path, lyricText, title: tags.title || '', artist: tags.artist || '', lead: rawOpts.spwLead != null ? +rawOpts.spwLead : 0.45 });
+      const spwReq = { jobId, audioPath: asset.path, lyricText, title: tags.title || '', artist: tags.artist || '', lead: rawOpts.spwLead != null ? +rawOpts.spwLead : 0.45 };
+      if (rawOpts.saveStems === true || rawOpts.stems === true) spwReq.saveStems = true;
+      if (rawOpts.stemsDir) spwReq.stemsDir = rawOpts.stemsDir;
+      res = await bridge.align(spwReq);
     } finally { if (offProg) { try { offProg(); } catch {} } }
     if (!res || !res.ok) {
       const msg = (res && (res.error || (res.info && res.info.reason))) || 'SPW 离线打轴失败';
@@ -917,6 +921,32 @@
       cur.end = round3(end);
       cur.start = round3(cur.start);
     }
+    // 全自动打轴：优先使用 SPW 模型由 Viterbi 状态路径推导的逐字时间；旧版推理器未返回时按字符/词均分补齐
+    let wordTimed = 0;
+    for (let k = 0; k < send.length; k++) {
+      const got = sl[k];
+      const cur = outLines[send[k].idx];
+      if (!cur || cur.start == null) continue;
+      let ws = [];
+      if (got && Array.isArray(got.words) && got.words.length) {
+        ws = got.words.filter((w) => w && w.text && isFinite(+w.start)).map((w) => {
+          const st = Math.max(cur.start, Math.min(cur.end, +w.start));
+          const en = Math.max(st + 0.03, Math.min(cur.end, isFinite(+w.end) ? +w.end : st + 0.2));
+          return { t: round3(st - cur.start), d: round3(en - st), text: String(w.text) };
+        }).filter((w) => w.text.trim());
+      }
+      if (!ws.length && MS.lyricFmt && typeof MS.lyricFmt.splitWordsByChars === 'function') {
+        try { ws = MS.lyricFmt.splitWordsByChars(cur); } catch {}
+      }
+      if (ws.length) {
+        // 首字必须从行首开始、末端不超过行尾
+        ws[0].t = 0;
+        const last = ws[ws.length - 1];
+        if (last.t + last.d > cur.end - cur.start) last.d = Math.max(0.03, round3(cur.end - cur.start - last.t));
+        cur.words = ws;
+        if (ws.length > 1) wordTimed++;
+      }
+    }
     const lines = outLines;
     const info = res.info || {};
     const stats = {
@@ -933,6 +963,7 @@
         enabled: !!(onlineInfo && onlineInfo.enabled), mode: (onlineInfo && onlineInfo.mode) || 'off', found: !!(onlineInfo && onlineInfo.found), used: embedSource === 'online',
         source: (onlineInfo && onlineInfo.source) || '', sourceName: (onlineInfo && onlineInfo.sourceName) || '',
         candidate: onlineInfo && onlineInfo.candidate ? { title: onlineInfo.candidate.title, artists: onlineInfo.candidate.artists, album: onlineInfo.candidate.album, durationMs: onlineInfo.candidate.durationMs, qualityHint: onlineInfo.candidate.qualityHint } : null,
+        metadata: (onlineInfo && onlineInfo.metadata) || null,
         match: (onlineInfo && onlineInfo.match) || null, quality: (onlineInfo && onlineInfo.quality) || '',
         lines: onlineInfo && onlineInfo.found ? (onlineInfo.rawLineCount || onlineInfo.lines.length) : 0, usedLines: embedSource === 'online' ? embedLines.length : 0,
         cached: !!(onlineInfo && onlineInfo.cached), durationMs: (onlineInfo && onlineInfo.durationMs) || 0, error: (onlineInfo && onlineInfo.error) || '',
@@ -944,7 +975,9 @@
         mode: info.mode || '', aligned: info.aligned != null ? info.aligned : matched, skipped: info.skipped || 0,
         shiftMedian: info.shift_median != null ? info.shift_median : null, shiftMax: info.shift_max != null ? info.shift_max : null,
         elapsed: info.elapsed != null ? info.elapsed : (res.durationMs || 0) / 1000, durationMs: res.durationMs || 0,
-        total: res.total != null ? res.total : lines.length, count: res.count != null ? res.count : lines.length
+        total: res.total != null ? res.total : lines.length, count: res.count != null ? res.count : lines.length,
+        wordTimed, wordsMode: info.wordLines ? 'model-path' : 'char-fallback',
+        stems: res.stems || null
       },
       localReAsr: { gaps: 0, tried: 0, ok: 0, segments: 0, matched: 0, errors: [] },
       warnings: []
@@ -956,8 +989,20 @@
     return {
       ok: true, assetId: asset.id, assetName: asset.name, path: asset.path || '', duration: round3(duration),
       usedEmbedded: true, embeddedSource: embedSource || 'local', onlineSource: (onlineInfo && onlineInfo.source) || '',
-      lines, map: lines.map(() => ({ via: 'spw', s: 1 })), stats
+      lines, map: lines.map(() => ({ via: 'spw', s: 1 })), stats,
+      stems: res.stems || null, meta: metaFromAlign(tags, onlineInfo, asset)
     };
+  }
+
+  function metaFromAlign(tags, onlineInfo, asset) {
+    if (!MS.meta) return null;
+    const src = MS.meta.fromSource({ ok: true, tags: tags || {} }, (asset && asset.path) || '');
+    const on = MS.meta.fromOnline({ found: !!(onlineInfo && onlineInfo.found), candidate: onlineInfo && onlineInfo.candidate, metadata: onlineInfo && onlineInfo.metadata, sourceName: onlineInfo && onlineInfo.sourceName });
+    if (on) {
+      for (const k of ['title', 'artist', 'album', 'year', 'genre', 'coverUrl']) if (on[k] && !src[k]) src[k] = on[k];
+      if (on.source) src.source = on.source;
+    }
+    return src;
   }
 
   /* ------------------------------ 单曲对齐流水线 ------------------------------ */
@@ -982,7 +1027,12 @@
     if (rawOpts.useEmbedded !== false) {
       try { embInfo = await readEmbedded(asset); } catch (e) { embInfo = { ok: false, available: false, error: String(e && e.message || e), items: [] }; }
     }
-    const tags = (embInfo && embInfo.tags) || {};
+    const rawTags = (embInfo && embInfo.tags) || {};
+    const cleanedTagSrc = MS.meta ? MS.meta.fromSource({ ok: true, tags: rawTags }, asset.path || '') : null;
+    const tags = { ...rawTags };
+    if (cleanedTagSrc) {
+      for (const k of ['title', 'artist', 'album', 'year', 'genre', 'composer', 'track']) if (cleanedTagSrc[k]) tags[k] = cleanedTagSrc[k];
+    }
     let embedLines = [], usedEmbedded = false, embedCleanInfo = null, chosenLabel = '', embedSource = 'none';
     if (embInfo && embInfo.available && embInfo.best) {
       const raw = embInfo.best.parsed.lines;
@@ -1099,6 +1149,7 @@
         enabled: onlineInfo.enabled, mode: onlineInfo.mode, found: !!onlineInfo.found, used: !!onlineInfo.used,
         source: onlineInfo.source || '', sourceName: onlineInfo.sourceName || '',
         candidate: onlineInfo.candidate ? { title: onlineInfo.candidate.title, artists: onlineInfo.candidate.artists, album: onlineInfo.candidate.album, durationMs: onlineInfo.candidate.durationMs, qualityHint: onlineInfo.candidate.qualityHint } : null,
+        metadata: onlineInfo.metadata || null,
         match: onlineInfo.match || null, quality: onlineInfo.quality || '',
         lines: onlineInfo.found ? (onlineInfo.rawLineCount || onlineInfo.lines.length) : 0,
         usedLines: onlineInfo.used ? onlineInfo.lines.length : 0,
@@ -1118,7 +1169,8 @@
     report('done', 100, `对齐完成：${lines.length} 行（匹配 ${stats.matched.total}/${lines.length}）`, { done: true });
     return {
       ok: true, assetId: asset.id, assetName: asset.name, path: asset.path || '', duration: round3(duration),
-      usedEmbedded, embeddedSource: embedSource, onlineSource: onlineInfo.source || '', lines, map: core.map, stats
+      usedEmbedded, embeddedSource: embedSource, onlineSource: onlineInfo.source || '', lines, map: core.map, stats,
+      meta: metaFromAlign(tags, onlineInfo, asset)
     };
   }
   function summarizeRemoved(arr) {
@@ -1160,7 +1212,8 @@
         const item = {
           assetId: asset.id, assetName: asset.name, path: asset.path || '', ok: true,
           count: r.lines.length, duration: r.duration, stats: r.stats, usedEmbedded: r.usedEmbedded,
-          embeddedSource: r.embeddedSource || '', onlineSource: r.onlineSource || ''
+          embeddedSource: r.embeddedSource || '', onlineSource: r.onlineSource || '',
+          stems: r.stems || null, meta: r.meta || null
         };
         if (includeLines) item.lines = r.lines;
         if (outDir) {
@@ -1185,7 +1238,7 @@
   }
 
   MS.lyricsAlign = {
-    version: '2.3.0',
+    version: '2.3.2',
     norm, tradToSimp, sim, cleanEmbedded, cleanAsr, dpMatch, findGaps, affineConsistency,
     analyzeBuffer, snapStart, refineEnd, alignCore, readEmbedded, parseEmbeddedRaw, runSliceAsr,
     alignAsset, alignBatch, cancelBatch

@@ -431,6 +431,12 @@ function utf8Term(s) {
  */
 function buildID3(meta = {}) {
   const frames = [];
+  // 保留源文件里未被本工具重建的其它 ID3 帧（TPOS/TSRC/TBPM/TKEY/自定义 TXXX 等）
+  if (Array.isArray(meta.extraFrames)) {
+    for (const ef of meta.extraFrames) {
+      if (ef && ef.id && Buffer.isBuffer(ef.data)) frames.push(frame(ef.id, ef.data));
+    }
+  }
   const t = (id, v) => { if (v !== undefined && v !== null && String(v) !== '') frames.push(textFrame(id, v)); };
   t('TIT2', meta.title);
   t('TPE1', meta.artist);
@@ -581,7 +587,19 @@ function packResult(format, full, lyrics, writable) {
 async function writeMp3(src, dest, meta) {
   const buf = await fsp.readFile(src);
   const audio = stripId3v2(buf);
-  const tag = buildID3(meta);
+  const old = readId3Frames(buf, 0).frames || [];
+  const managed = new Set(['TIT2', 'TPE1', 'TALB', 'TDRC', 'TYER', 'TDAT', 'TCON', 'TRCK', 'TPE2', 'TCOM', 'COMM', 'USLT', 'SYLT', 'SLT', 'APIC']);
+  const extraFrames = [];
+  for (const f of old) {
+    if (!f || !f.id || !Buffer.isBuffer(f.data) || managed.has(f.id)) continue;
+    if (f.id === 'TXXX') {
+      let desc = '';
+      try { desc = splitTerminated(f.data.slice(1), f.data[0])[0] || ''; } catch {}
+      if (/LYRIC/i.test(desc)) continue; // 歌词由本次写入统一重建
+    }
+    extraFrames.push(f);
+  }
+  const tag = buildID3({ ...meta, extraFrames });
   await fsp.writeFile(dest, Buffer.concat([tag, audio]));
   return { ok: true, format: 'mp3', path: dest };
 }
@@ -1462,14 +1480,74 @@ async function readTags(file) {
  * 写入标签。目标格式由 dest 扩展名决定（必须与 src 同容器类型）
  * meta.lyrics 支持字符串（LRC/纯文本）或 { lrc, plain, sylt, ttml, writeTxxx }
  */
+const SOURCE_META_FIELDS = ['title', 'artist', 'album', 'year', 'genre', 'track', 'albumArtist', 'composer', 'comment'];
+
+/** 合并源文件已有标签：工程元信息只覆盖非空字段，其余属性 / 封面沿用源文件，避免写歌词时把歌曲属性清空。 */
+async function mergeMetaWithSource(src, dest, meta) {
+  let srcInfo = null;
+  try { srcInfo = await readTags(src); } catch {}
+  const st = (srcInfo && srcInfo.ok && srcInfo.tags) || {};
+  const out = {};
+  for (const k of SOURCE_META_FIELDS) {
+    const mv = meta ? meta[k] : undefined;
+    const sv = st[k];
+    if (mv !== undefined && mv !== null && String(mv).trim() !== '') out[k] = String(mv);
+    else if (sv !== undefined && sv !== null && String(sv).trim() !== '') out[k] = String(sv);
+  }
+  if (!out.title || out.title === '未命名工程') {
+    if (st.title && st.title !== '未命名工程') out.title = String(st.title);
+    else {
+      let base = path.basename(dest || src || '').replace(/\.[^.]+$/, '').replace(/（带歌词）$/, '').trim();
+      out.title = base || out.title || '';
+    }
+  }
+  if (meta && meta.cover !== undefined) out.cover = meta.cover || '';
+  else if (srcInfo && srcInfo.cover && srcInfo.cover.dataUrl) out.cover = srcInfo.cover.dataUrl;
+  if (meta && meta.lyrics !== undefined) out.lyrics = meta.lyrics;
+  if (meta && meta.removeCover) out.removeCover = true;
+  return out;
+}
+
+/**
+ * 写入标签：先合并源标签 → 写入同目录临时文件 → 读回校验 → 原子替换目标文件。
+ * 不再生成永久 .bak 伴随文件；任何步骤失败都不会改动原文件。
+ */
 async function writeTags(src, dest, meta = {}) {
   const ext = path.extname(dest).toLowerCase();
-  if (ext === '.mp3' || ext === '.aac') return writeMp3(src, dest, meta);
-  if (ext === '.flac') return writeFlac(src, dest, meta);
-  if (ext === '.ogg' || ext === '.oga' || ext === '.opus') return writeOgg(src, dest, meta);
-  if (ext === '.m4a' || ext === '.mp4' || ext === '.m4b' || ext === '.mov') return writeMp4File(src, dest, meta);
-  if (ext === '.wav') return writeWav(src, dest, meta);
-  return { ok: false, code: 'UNSUPPORTED', error: `不支持写入 .${ext.replace('.', '')} 的内嵌标签（支持：MP3 / FLAC / OGG / Opus / M4A / WAV）` };
+  const dispatch = async (s, d, m) => {
+    if (ext === '.mp3' || ext === '.aac') return writeMp3(s, d, m);
+    if (ext === '.flac') return writeFlac(s, d, m);
+    if (ext === '.ogg' || ext === '.oga' || ext === '.opus') return writeOgg(s, d, m);
+    if (ext === '.m4a' || ext === '.mp4' || ext === '.m4b' || ext === '.mov') return writeMp4File(s, d, m);
+    if (ext === '.wav') return writeWav(s, d, m);
+    return { ok: false, code: 'UNSUPPORTED', error: `不支持写入 .${ext.replace('.', '')} 的内嵌标签（支持：MP3 / FLAC / OGG / Opus / M4A / WAV）` };
+  };
+  if (!['.mp3', '.aac', '.flac', '.ogg', '.oga', '.opus', '.m4a', '.mp4', '.m4b', '.mov', '.wav'].includes(ext)) {
+    return dispatch(src, dest, meta);
+  }
+  const merged = await mergeMetaWithSource(src, dest, meta || {});
+  const dir = path.dirname(dest);
+  await fsp.mkdir(dir, { recursive: true });
+  const tmp = path.join(dir, `.${path.basename(dest)}.mspro-${process.pid}-${Date.now()}-${Math.floor(Math.random() * 1e6)}${ext}`);
+  try {
+    const res = await dispatch(src, tmp, merged);
+    if (!res || res.ok === false) throw new Error((res && res.error) || '写入失败');
+    const rb = await readTags(tmp);
+    if (!rb || !rb.ok) throw new Error('写入校验失败：临时文件标签无法读回');
+    if (merged.title && String(rb.tags.title || '') && String(rb.tags.title) !== String(merged.title)) {
+      throw new Error('写入校验失败：标题不一致');
+    }
+    if (merged.lyrics && !rb.hasLyrics) throw new Error('写入校验失败：内嵌歌词未写入');
+    await fsp.rename(tmp, dest);
+    return {
+      ok: true, format: res.format || ext.replace('.', ''), path: dest, verified: true,
+      written: Object.keys(merged).filter((k) => merged[k] !== undefined && merged[k] !== ''),
+      tags: rb.tags, hasLyrics: !!rb.hasLyrics, lyricCount: rb.lyricCount || 0
+    };
+  } catch (e) {
+    try { await fsp.unlink(tmp); } catch {}
+    throw new Error(`写入失败（原文件未改动）：${(e && e.message) || e}`);
+  }
 }
 
 async function readEmbeddedLyrics(file) {
@@ -1479,7 +1557,7 @@ async function readEmbeddedLyrics(file) {
 }
 
 module.exports = {
-  readTags, writeTags, readEmbeddedLyrics,
+  readTags, writeTags, readEmbeddedLyrics, mergeMetaWithSource,
   // 供单元测试 / 其他模块使用
   parseID3, parseID3Full, buildID3, stripId3v2, parseFlacBlocks,
   parseVorbisComment, buildVorbisComment, parseOggPages, oggCrc, buildOggPage,

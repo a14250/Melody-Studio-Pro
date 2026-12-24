@@ -56,6 +56,7 @@
       on('#ly-shift', () => MS.sheets.shiftSheet());
       on('#ly-words', () => this.autoWords());
       on('#ly-validate', (e) => this.showIssues(e.currentTarget));
+      on('#ly-clear', () => this.clearAll());
       on('#ly-writeback', () => MS.sheets.writeBackSheet());
       on('#ly-export', (e) => MS.popoverMenu(e.currentTarget, [
         { label: 'LRC 歌词（.lrc）', icon: 'lyrics', action: () => MS.exporter.exportLyric('lrc') },
@@ -539,9 +540,13 @@
       if (!ok) return;
       MS.app && MS.app.checkpoint('清空歌词');
       p.lyrics = [];
+      p.lyricMeta = { source: '', format: 'lrc', origin: '' };
+      this.current = null;
+      if (S.selection) S.selection.lyricId = null;
       MS.app && MS.app.clearSelection();
       MS.app && MS.app.touch();
       this.render();
+      MS.toast('已清空歌词轨道（Ctrl+Z 可撤销）', 'success', 2200);
     },
 
     /** 用解析结果/外部行替换全部歌词 */

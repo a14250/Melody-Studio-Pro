@@ -1,8 +1,9 @@
 # Melody Studio Pro · 应用接口（Application API）调用说明
 
-> 适用版本：**Melody Studio Pro 2.3.0**（Windows 安装版 / 免安装版）
+> 适用版本：**Melody Studio Pro 2.3.2**（Windows 安装版 / 免安装版）
 > 接口形态：本机 HTTP + JSON（默认 `http://127.0.0.1:17320`），随软件启动自动开启
-> 覆盖范围：**98 个接口命令**，覆盖工程、素材、音轨/分组、音频片段、MIDI/钢琴卷帘、走带播放、歌词（含多格式内嵌歌词读写、SPW-Lyrics 12 源在线歌词检索/匹配/质量排序）、本地语音识别（内置 whisper.cpp）、混缩/分轨/选区导出、容器标签读写、标记点、界面与设置等**全部功能**。
+> 覆盖范围：**100 个接口命令**，覆盖工程、素材、音轨/分组、音频片段、MIDI/钢琴卷帘、走带播放、歌词（含多格式内嵌歌词读写、SPW-Lyrics 12 源在线歌词检索/匹配/质量排序）、本地语音识别（内置 whisper.cpp）、混缩/分轨/选区导出、容器标签读写、标记点、界面与设置等**全部功能**。
+> 2.3.2 新增：`stems.separate`（第 100 个命令，HTDemucs 人声/伴奏分离为独立音轨）；`lyrics.autoAlign` 新增 `separateStems`；导入 / 对齐 / 写回统一清理标题里的 `(V0)`/`[V0]` 与「歌手 -」前缀并自动填右侧歌曲信息；对齐面板默认引擎改为「SPW 全自动打轴」。
 
 ---
 
@@ -26,7 +27,7 @@ curl http://127.0.0.1:17320/api/health
 {
   "ok": true,
   "app": "Melody Studio Pro",
-  "version": "2.3.0",
+  "version": "2.3.2",
   "pid": 23456,
   "uptime": 12.3,
   "time": "2026-12-23T04:00:00.000Z",
@@ -304,8 +305,8 @@ MSP 'lyrics.align' @{ assetId = $aid; language = 'zh'; onlineLyrics = $true; onl
 ```powershell
 # 把当前工程歌词与元信息写入新的 MP3（不动原文件）
 MSP 'lyrics.writeEmbedded' @{ srcPath = 'D:/music/晚风_withlyrics.mp3'; outPath = 'D:/music/晚风_tagged.mp3'; sylt = $true; txxx = $true }
-# 覆盖原文件（自动生成 .bak 备份）
-MSP 'lyrics.writeEmbedded' @{ srcPath = 'D:/music/晚风.flac'; overwrite = $true }
+# 覆盖原文件（临时文件写入 → 读回校验 → 原子替换；原标签保留，缺失属性/封面可在线补全，不生成 .bak）
+MSP 'lyrics.writeEmbedded' @{ srcPath = 'D:/music/晚风.flac'; overwrite = $true; onlineMeta = $true }
 # 读取任意音频文件的全部标签与内嵌歌词（多格式候选、同步类型、字数、预览）
 MSP 'tags.read' @{ path = 'D:/music/晚风_tagged.mp3' }
 ```
@@ -401,7 +402,7 @@ echo '{"commands":[{"command":"app.ping"},{"command":"transport.state"}]}' | nod
 
 ---
 
-## 8. 全部命令参考（98 个）
+## 8. 全部命令参考（100 个）
 
 > 带 `*` 或「必填：是」的参数必须提供；类型为 `object` / `string[]` 的参数直接用 JSON 传递。
 > 任何命令都可以用 `POST /api/execute` 或 CLI `run <command>` 调用。
@@ -1057,11 +1058,12 @@ echo '{"commands":[{"command":"app.ping"},{"command":"transport.state"}]}' | nod
 | `srcPath` | string |  | 源音频路径（默认用工程记录的内嵌来源） |
 | `assetId` | string |  | 素材库素材 id（替代 srcPath） |
 | `outPath` | string |  | 输出到新文件（推荐，不改原文件） |
-| `overwrite` | boolean |  | true 时覆盖原文件（自动创建 .bak 备份） |
+| `overwrite` | boolean |  | true 时覆盖原文件（临时文件写入 → 读回校验 → 原子替换，失败不改动原文件；不生成 .bak） |
 | `sylt` | boolean |  | MP3 同时写 SYLT 同步歌词（默认 true） |
 | `ttml` | boolean |  | M4A/MP4 写 TTML（默认 false） |
 | `txxx` | boolean |  | MP3 写 TXXX 扩展帧（默认 true） |
 | `embedCover` | boolean |  | 是否写入封面（默认按工程设置） |
+| `onlineMeta` | boolean |  | 缺失标题 / 歌手 / 专辑 / 年份 / 封面时用 SPW-Lyrics 在线元数据源补全（默认 true，只补缺失项） |
 
 #### 74. `lyrics.setStyle`
 
@@ -1356,6 +1358,58 @@ SPW-Lyrics 离线 AI 打轴引擎状态：检查内嵌 **HubertFA 歌声对齐�
 - 配合 `lyrics.align` / `lyrics.alignBatch` 的 `engine:"spw"` 使用：无需 whisper 模型，直接按歌词文本用 HubertFA 音素帧 + HTDemucs 人声分离做 Viterbi 强制对齐，每行输出开始时间并按下一行推算结束时间；本地内嵌/在线歌词文本仍是权威来源。
 - 模型与推理程序随安装包内嵌在 `resources/spw/`（`msp-spw-align.exe` + `models/` + `syllables/zh-cn.txt`，约 700 MB），解压即用、离线运行、音频不上传。
 
+#### 99. `lyrics.autoAlign`
+
+全自动打轴 + 歌曲信息写回（SPW-Lyrics 风格工作流）：自动读取内嵌歌词 / 在线歌词源 → SPW 离线 AI 打轴（HubertFA + HTDemucs，输出逐行起止时间与模型路径推导的逐字时间）→ SPW 找不到歌词或不可用时自动回退 Whisper 模型 → 清理标题中的 `(V0)`/`[V0]`/`【V0】` 与「歌手 -」前缀，合并本地标签与在线元数据（标题/歌手/专辑/年份/流派/封面）并自动填入右侧检查器（只补空，不覆盖手填）→ 可选把歌词与歌曲属性事务式写回原音频文件 → 单曲应用时用 HTDemucs 已分离结果生成独立「人声」「伴奏」两条音轨（混音台分别调音量）。
+
+```powershell
+# 单曲全自动：在线歌词 → SPW 自动打轴（含逐字）→ 自动载入歌词轨 → 写回原文件
+MSP 'lyrics.autoAlign' @{ assetId = $aid; writeBack = $true }
+
+# 批量全自动：处理素材库全部本地音频，逐首写回并保留原有歌曲属性
+MSP 'lyrics.autoAlign' @{ all = $true; writeBack = $true; includeLines = $false }
+```
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | :---: | --- |
+| `assetId` / `path` | string |  | 单曲素材 id 或本地路径（不在素材库会自动导入） |
+| `assetIds` / `paths` / `all` | array / boolean |  | 批量指定；`all:true` 处理素材库中所有带本地路径的音频 |
+| `writeBack` | boolean |  | true 时写回原文件：保留源标签，缺失标题/歌手/专辑/年份/封面用在线元数据补全；写回前清理 `(V0)` 与标题中的歌手前缀；临时文件读回校验后原子替换，失败不改文件、不生成 `.bak` |
+| `onlineMeta` | boolean |  | 写回时是否在线补全缺失歌曲信息 / 封面（默认 true） |
+| `onlineLyrics` / `onlineMode` | boolean / string |  | 在线歌词开关与策略（默认开启 `auto`） |
+| `engine` | string |  | 首选引擎：`spw`（默认）/ `whisper`；`spw` 无歌词时自动回退 `whisper` |
+| `separateStems` | boolean |  | SPW 打轴时同时导出 HTDemucs 人声/伴奏 WAV 并在单曲应用时生成独立音轨（默认 true） |
+| `sylt` / `ttml` / `txxx` | boolean |  | MP3 / M4A 写回选项（默认 `sylt:true, txxx:true`） |
+| `apply` / `mode` | boolean / string |  | 单曲时是否载入当前工程歌词轨（默认 true；`replace` / `append`） |
+| `includeLines` | boolean |  | 返回结果是否包含歌词行（默认 true） |
+
+返回 `{ ok, total, succeeded, failed, applied, count, metaApplied, stems?, results:[{ assetId, assetName, path, ok, engine, count, stats, embeddedSource, onlineSource, via, lines?, stems?, meta?, writeBack:{ok,verified,lyricCount,tags,onlineMeta}|{ok:false,error} }], lines?, writeBack? }`；`lines[].words` 为逐字时间 `{text,t,d}`。单曲应用且 `separateStems:true` 时，`stems` 为 `{ tracks, vocals, accompaniment }`（已生成的独立音轨与缓存 WAV 路径），`metaApplied` 表示已把清理/补全后的歌曲信息写入工程。
+
+---
+
+### 人声 / 伴奏分离（stems · 2.3.2 新增）
+
+#### 100. `stems.separate`
+
+用 SPW 内置的 HTDemucs 模型把一首歌分离为独立的**人声**与**伴奏**（`vocals.wav` / `accompaniment.wav`，16-bit PCM 立体声，缓存在用户数据目录 `stems/<歌名>-<路径hash>/`），并在当前工程里生成「人声」「伴奏」两条独立音频轨；两条轨在混音台中各有推子、声像、静音 M / 独奏 S，可分别调节音量。
+
+```powershell
+# 按素材 id 分离并载入为独立音轨
+MSP 'stems.separate' @{ assetId = $aid }
+
+# 只分离不入轨（apply:false），强制重新分离（force:true）
+MSP 'stems.separate' @{ path = 'D:\music\song.mp3'; apply = $false; force = $true }
+```
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | :---: | --- |
+| `assetId` | string |  | 素材库中音频素材 id（与 `path` 二选一） |
+| `path` | string |  | 本地音频路径（不在素材库时自动导入） |
+| `apply` | boolean |  | 是否把分离结果载入当前工程为「人声」「伴奏」两条独立音轨（默认 true） |
+| `force` | boolean |  | `true` 忽略缓存重新分离（默认 false；缓存命中直接复用） |
+
+返回 `{ ok, unsupported?, already?, cached?, assetId, vocals, accompaniment, durationMs, tracks:[{id,name,stem}], reason? }`；错误码：`NOT_FOUND`（素材 / 文件不存在）、`UNSUPPORTED`（当前平台的 SPW 运行时为旧版冻结 exe，不支持 stems 导出，请更新 exe）、`STEMS_FAILED`（分离失败或超时）。
+
 ---
 
 ## 9. 常见问题
@@ -1377,3 +1431,6 @@ A：Windows 安装包/免安装包已内置 `resources/ffmpeg/ffmpeg.exe`，程�
 
 **Q：内嵌歌词写入为什么没生效？**
 A：确认目标扩展名在支持范围（MP3 / FLAC / OGG / Opus / M4A / WAV）；传了 `outPath` 时检查返回的 `dest` 与 `lyricCount`，再用 `tags.read` 读回确认（MP3 默认同时写 USLT、SYLT、TXXX:LYRICS 三个字段）。
+
+**Q：覆盖写回后原来的标题 / 歌手 / 专辑 / 封面会丢吗？还会生成 .bak 吗？**
+A：不会丢。写回前会读取源文件标签作为底稿，工程或对齐结果里只有非空字段才覆盖；标题为空时回退为源标题或文件名，不会写成“未命名工程”。写入流程为「临时文件 → 读回校验 → 原子替换」，失败不改动原文件；当前版本起不再生成永久 `.bak` 伴随文件（旧版本遗留的 `.bak` 可手动删除，或作为旧版备份保留）。

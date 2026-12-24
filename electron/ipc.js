@@ -13,6 +13,7 @@ const tags = require('./media-tags');
 const codec = require('./lyric-codec');
 const { zipDir } = require('./zip');
 const { OnlineLyricsResolver } = require('./online-lyrics');
+const crypto = require('crypto');
 
 const AUDIO_EXT = ['wav', 'mp3', 'flac', 'ogg', 'oga', 'm4a', 'aac', 'aiff', 'aif', 'opus', 'ape', 'wv', 'webm'];
 const FILTERS = {
@@ -262,6 +263,24 @@ function register(getWindow) {
       return await getOnlineLyricsResolver().fetch(p.candidate || p, p.options || {});
     } catch (err) { return { ok: false, error: err.message || String(err) }; }
   });
+  // 在线封面下载（SPW-Lyrics 风格歌曲信息写入）：限制大小与图片类型后转为 data URL 供标签写入
+  ipcMain.handle('online:cover', async (_e, payload) => {
+    try {
+      const url = String((payload && payload.url) || '');
+      if (!/^https?:\/\//i.test(url)) return { ok: false, error: '无效的封面地址' };
+      const { getBuf } = require('./lyrics-providers');
+      const buf = await getBuf(url, { Referer: new URL(url).origin + '/' }, { timeoutMs: 9000 });
+      if (!buf || !buf.length) return { ok: false, error: '封面为空' };
+      if (buf.length > 8 * 1024 * 1024) return { ok: false, error: '封面过大' };
+      let mime = '';
+      if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) mime = 'image/png';
+      else if (buf[0] === 0xff && buf[1] === 0xd8) mime = 'image/jpeg';
+      else if (buf.slice(0, 4).toString('latin1') === 'RIFF' && buf.slice(8, 12).toString('latin1') === 'WEBP') mime = 'image/webp';
+      else if (buf.slice(0, 4).toString('latin1') === 'GIF8') mime = 'image/gif';
+      else return { ok: false, error: '返回内容不是图片' };
+      return { ok: true, mime, bytes: buf.length, dataUrl: `data:${mime};base64,${buf.toString('base64')}` };
+    } catch (err) { return { ok: false, error: err.message || String(err) }; }
+  });
 
   /* ---------------- SPW-Lyrics 离线 AI 打轴（内嵌 HubertFA + HTDemucs） ---------------- */
   function spwDir() {
@@ -344,6 +363,49 @@ function register(getWindow) {
       return { ...st, ok: !!rt.ok, available: !!rt.ok, reason: rt.ok ? '' : (rt.reason || '引擎不可用'), runtime: rt, engineInfo: rt };
     } catch (err) { return { ok: false, available: false, error: err.message, reason: err.message }; }
   });
+  function stemsDirFor(audioPath) {
+    const abs = path.resolve(String(audioPath || ''));
+    const hash = crypto.createHash('sha1').update(abs).digest('hex').slice(0, 10);
+    const base = path.basename(abs, path.extname(abs)).replace(/[^\w\u4e00-\u9fa5.-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'audio';
+    return path.join(app.getPath('userData'), 'stems', `${base}-${hash}`);
+  }
+  function runSpwProcess(launch, args, env, jobId, sender, timeoutMs) {
+    return new Promise((resolve) => {
+      let child;
+      try { child = spawn(launch.cmd, args, { windowsHide: true, env, cwd: launch.root }); }
+      catch (err) { return resolve({ ok: false, error: '启动打轴引擎失败：' + err.message }); }
+      spwActive.set(jobId, child);
+      let output = '';
+      const timer = setTimeout(() => { try { child.kill(); } catch {} resolve({ ok: false, error: 'SPW 打轴超时（30 分钟）' }); }, timeoutMs || 30 * 60 * 1000);
+      const onData = (d) => {
+        const s = d.toString();
+        output = (output + s).slice(-12000);
+        for (const m of s.matchAll(/SPW_PROGRESS\s+(\w+)\s+([0-9.]+)/g)) {
+          const stage = m[1], frac = Math.max(0, Math.min(1, parseFloat(m[2]) || 0));
+          try { sender && sender.send('spw:progress', { jobId, stage, frac }); } catch {}
+        }
+      };
+      child.stderr.on('data', onData);
+      child.stdout.on('data', onData);
+      child.on('error', (err) => { clearTimeout(timer); spwActive.delete(jobId); resolve({ ok: false, error: '打轴引擎启动失败：' + err.message }); });
+      child.on('close', (code) => { clearTimeout(timer); spwActive.delete(jobId); resolve({ code, output }); });
+    });
+  }
+  function parseLastJson(text) {
+    const lines = String(text || '').trim().split(/\r?\n/).filter(Boolean);
+    for (let i = lines.length - 1; i >= 0; i--) {
+      try { const j = JSON.parse(lines[i]); if (j && typeof j === 'object') return j; } catch {}
+    }
+    try { return JSON.parse(text); } catch { return null; }
+  }
+  function normalizeStems(st) {
+    if (!st || typeof st !== 'object') return null;
+    const vocals = st.vocals || (st.info && st.info.stems && st.info.stems.vocals) || '';
+    const accompaniment = st.accompaniment || (st.info && st.info.stems && st.info.stems.accompaniment) || '';
+    if (!vocals || !accompaniment) return null;
+    if (!fs.existsSync(vocals) || !fs.existsSync(accompaniment)) return null;
+    return { vocals, accompaniment };
+  }
   ipcMain.handle('spw:align', async (e, opts) => {
     const t0 = Date.now();
     const o = opts || {};
@@ -354,47 +416,74 @@ function register(getWindow) {
     const base = path.join(app.getPath('temp'), 'msp_spw_' + Date.now() + '_' + Math.floor(Math.random() * 1e6));
     const lyricFile = base + '.lrc', outFile = base + '.json';
     const jobId = o.jobId || ('spw-' + Date.now());
+    const wantStems = !!(o.saveStems || o.stemsDir);
+    const stemsDir = wantStems ? (o.stemsDir || stemsDirFor(o.audioPath)) : '';
     try {
       await fsp.writeFile(lyricFile, String(o.lyricText || ''), 'utf8');
       const ff = await findFfmpeg();
       const env = { ...process.env, SK_MODELS: st.modelsDir };
       if (ff) env.SPW_FFMPEG = ff;
-      const args = [...launch.prefix, '--audio', String(o.audioPath), '--lyric', lyricFile, '--out', outFile,
+      const baseArgs = [...launch.prefix, '--audio', String(o.audioPath), '--lyric', lyricFile, '--out', outFile,
         '--lead', String(o.lead != null ? o.lead : 0.45), '--title', String(o.title || ''), '--artist', String(o.artist || '')];
-      if (o.maxSec && +o.maxSec > 0) args.push('--max-sec', String(+o.maxSec));
-      const res = await new Promise((resolve) => {
-        let child;
-        try { child = spawn(launch.cmd, args, { windowsHide: true, env, cwd: launch.root }); }
-        catch (err) { return resolve({ ok: false, error: '启动打轴引擎失败：' + err.message }); }
-        spwActive.set(jobId, child);
-        let stderr = '';
-        const timer = setTimeout(() => { try { child.kill(); } catch {} resolve({ ok: false, error: 'SPW 打轴超时（30 分钟）' }); }, 30 * 60 * 1000);
-        const onData = (d) => {
-          const s = d.toString();
-          stderr = (stderr + s).slice(-8000);
-          for (const m of s.matchAll(/SPW_PROGRESS\s+(\w+)\s+([0-9.]+)/g)) {
-            const stage = m[1], frac = Math.max(0, Math.min(1, parseFloat(m[2]) || 0));
-            try { e.sender.send('spw:progress', { jobId, stage, frac }); } catch {}
-          }
-        };
-        child.stderr.on('data', onData);
-        child.stdout.on('data', onData);
-        child.on('error', (err) => { clearTimeout(timer); spwActive.delete(jobId); resolve({ ok: false, error: '打轴引擎启动失败：' + err.message }); });
-        child.on('close', async (code) => {
-          clearTimeout(timer); spwActive.delete(jobId);
-          let j = null;
-          try { j = JSON.parse(await fsp.readFile(outFile, 'utf8')); } catch {}
-          if (j) { j.exitCode = code; j.durationMs = Date.now() - t0; return resolve(j); }
-          resolve({ ok: false, error: `打轴引擎退出（代码 ${code}）` + (stderr ? '：' + stderr.slice(-400) : ''), exitCode: code, durationMs: Date.now() - t0 });
-        });
-      });
-      return res;
+      if (o.maxSec && +o.maxSec > 0) baseArgs.push('--max-sec', String(+o.maxSec));
+      const args = wantStems ? [...baseArgs, '--stems-dir', stemsDir] : baseArgs;
+      let proc = await runSpwProcess(launch, args, env, jobId, e.sender, 30 * 60 * 1000);
+      let j = null;
+      try { j = JSON.parse(await fsp.readFile(outFile, 'utf8')); } catch {}
+      // 兼容旧版推理程序：不认识 --stems-dir 时自动退回不分离的调用
+      if (wantStems && ((!j || !j.ok) && /stems-dir|unrecognized arguments|未知|invalid choice/i.test((proc && proc.output) || ''))) {
+        proc = await runSpwProcess(launch, baseArgs, env, jobId, e.sender, 30 * 60 * 1000);
+        try { j = JSON.parse(await fsp.readFile(outFile, 'utf8')); } catch { j = null; }
+        if (j) j.stemsUnsupported = true;
+      }
+      if (j) {
+        j.exitCode = proc.code; j.durationMs = Date.now() - t0;
+        j.stems = normalizeStems(j) || normalizeStems(j.info) || null;
+        return j;
+      }
+      const tail = proc && proc.output ? proc.output.slice(-400) : '';
+      return { ok: false, error: `打轴引擎退出（代码 ${proc && proc.code}）` + (tail ? '：' + tail : ''), exitCode: proc && proc.code, durationMs: Date.now() - t0 };
     } catch (err) {
       return { ok: false, error: err.message || String(err), durationMs: Date.now() - t0 };
     } finally {
       try { await fsp.unlink(lyricFile); } catch {}
       try { await fsp.unlink(outFile); } catch {}
       spwActive.delete(jobId);
+    }
+  });
+  ipcMain.handle('spw:stems', async (e, opts) => {
+    const t0 = Date.now();
+    const o = opts || {};
+    const st = spwFileStatus();
+    if (!st.ok) return { ok: false, error: st.reason || 'SPW 离线打轴不可用', status: st };
+    if (!o.audioPath || !fs.existsSync(o.audioPath)) return { ok: false, error: '找不到音频文件：' + (o.audioPath || '') };
+    const dir = o.outDir ? String(o.outDir) : stemsDirFor(o.audioPath);
+    const vp = path.join(dir, 'vocals.wav'), ap = path.join(dir, 'accompaniment.wav');
+    try {
+      if (!o.force && fs.existsSync(vp) && fs.existsSync(ap)) {
+        const stAudio = fs.statSync(o.audioPath), stV = fs.statSync(vp), stA = fs.statSync(ap);
+        if (stV.size > 44 && stA.size > 44 && stV.mtimeMs >= stAudio.mtimeMs - 1000 && stA.mtimeMs >= stAudio.mtimeMs - 1000) {
+          return { ok: true, vocals: vp, accompaniment: ap, cached: true, durationMs: Date.now() - t0 };
+        }
+      }
+      const launch = spwLaunch();
+      const ff = await findFfmpeg();
+      const env = { ...process.env, SK_MODELS: st.modelsDir };
+      if (ff) env.SPW_FFMPEG = ff;
+      const jobId = o.jobId || ('stems-' + Date.now());
+      const args = [...launch.prefix, '--audio', String(o.audioPath), '--stems-only', '--stems-dir', dir];
+      const proc = await runSpwProcess(launch, args, env, jobId, e.sender, 30 * 60 * 1000);
+      const j = parseLastJson(proc.output) || {};
+      if (j && j.ok && j.vocals && j.accompaniment && fs.existsSync(j.vocals) && fs.existsSync(j.accompaniment)) {
+        return { ok: true, vocals: j.vocals, accompaniment: j.accompaniment, duration: j.duration || 0, durationMs: Date.now() - t0 };
+      }
+      const tail = (proc.output || '').slice(-500);
+      if (/unrecognized arguments|stems-only|stems-dir/i.test(tail)) {
+        return { ok: false, unsupported: true, error: '当前 SPW 推理程序不支持人声/伴奏分离，请更新到 2.3.2 打包的资源', durationMs: Date.now() - t0 };
+      }
+      return { ok: false, error: (j && j.error) || (`人声/伴奏分离失败（代码 ${proc.code}）` + (tail ? '：' + tail : '')), durationMs: Date.now() - t0 };
+    } catch (err) {
+      return { ok: false, error: err.message || String(err), durationMs: Date.now() - t0 };
     }
   });
   ipcMain.handle('spw:cancel', async (_e, jobId) => {

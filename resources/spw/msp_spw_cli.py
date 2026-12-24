@@ -3,7 +3,8 @@
 
 由 Electron 主进程调用（也可以单独在命令行运行）：
   msp-spw-align.exe --info
-  msp-spw-align.exe --audio <音频> --lyric <歌词文本文件> --out <结果JSON> [--lead 0.45] [--title 歌名] [--artist 歌手] [--max-sec N]
+  msp-spw-align.exe --audio <音频> --lyric <歌词文本文件> --out <结果JSON> [--lead 0.45] [--title 歌名] [--artist 歌手] [--max-sec N] [--stems-dir 目录]
+  msp-spw-align.exe --audio <音频> --stems-only --stems-dir <目录>   # 只导出人声 / 伴奏 WAV（混音台独立音量）
 
 输出 JSON：
   { ok, error, info: {ok, reason, lines, aligned, skipped, mode, shift_median, shift_max, elapsed, engine, models},
@@ -66,6 +67,8 @@ def main(argv=None):
     ap.add_argument('--title', default='')
     ap.add_argument('--artist', default='')
     ap.add_argument('--max-sec', type=float, default=0)
+    ap.add_argument('--stems-dir', default='')
+    ap.add_argument('--stems-only', action='store_true')
     args = ap.parse_args(argv)
 
     try:
@@ -81,8 +84,35 @@ def main(argv=None):
 
     if args.info:
         st = _model_status()
-        print(json.dumps({'ok': True, 'engine': 'spw-lyrics-hubertfa-htdemucs', 'version': '2.3.0', 'status': st}, ensure_ascii=False))
+        print(json.dumps({'ok': True, 'engine': 'spw-lyrics-hubertfa-htdemucs', 'version': '2.3.2', 'status': st}, ensure_ascii=False))
         return 0 if st['ok'] else 2
+
+    def progress(stage, frac):
+        try:
+            sys.stderr.write('SPW_PROGRESS %s %.4f\n' % (stage, float(frac)))
+            sys.stderr.flush()
+        except Exception:
+            pass
+
+    if args.stems_only:
+        if not args.audio:
+            print(json.dumps({'ok': False, 'error': '缺少 --audio'}, ensure_ascii=False))
+            return 2
+        if not args.stems_dir:
+            print(json.dumps({'ok': False, 'error': '缺少 --stems-dir'}, ensure_ascii=False))
+            return 2
+        r = A.separate_stems(args.audio, args.stems_dir, progress=progress,
+                             max_sec=(args.max_sec if args.max_sec and args.max_sec > 0 else None))
+        if args.out:
+            try:
+                with open(args.out, 'w', encoding='utf-8') as f:
+                    json.dump(r, f, ensure_ascii=False)
+            except Exception as exc:
+                print(json.dumps({'ok': False, 'error': '写入结果失败：%s' % exc}, ensure_ascii=False))
+                return 1
+        else:
+            print(json.dumps(r, ensure_ascii=False))
+        return 0 if r.get('ok') else 3
 
     if not args.audio or not args.lyric:
         print(json.dumps({'ok': False, 'error': '缺少 --audio 或 --lyric'}, ensure_ascii=False))
@@ -99,28 +129,31 @@ def main(argv=None):
                 json.dump(res, f, ensure_ascii=False)
         return 1
 
-    def progress(stage, frac):
-        try:
-            sys.stderr.write('SPW_PROGRESS %s %.4f\n' % (stage, float(frac)))
-            sys.stderr.flush()
-        except Exception:
-            pass
-
     try:
         r = A.align_lyric(lyric, args.audio, lead=args.lead, progress=progress,
                           max_sec=(args.max_sec if args.max_sec and args.max_sec > 0 else None),
-                          title=args.title or '', artist=args.artist or '')
+                          title=args.title or '', artist=args.artist or '',
+                          stems_dir=(args.stems_dir or None))
         info = dict(r.get('info') or {})
         info['engine'] = 'spw-lyrics-hubertfa-htdemucs'
         info['modelDir'] = A.models_dir()
         info['totalElapsed'] = round(time.time() - t0, 2)
         new_lrc = r.get('lyric') or lyric
         aligned = _parse_lines(new_lrc)
+        words_map = r.get('words') or {}
+        # 把逐字时间按原歌词行序号（entries 索引，跳过元信息 / 空行）映射回输出行
+        entry_line_ids = [i for i, e in enumerate(A.parse_entries(lyric)) if e['kind'] == 'line']
+        for pos, item in enumerate(aligned):
+            li = entry_line_ids[pos] if pos < len(entry_line_ids) else pos
+            item['words'] = words_map.get(li) or []
         ok = bool(info.get('ok'))
+        stems_out = r.get('stems') or info.get('stems') or None
         res = {
             'ok': ok, 'error': '' if ok else (info.get('reason') or '对齐失败'),
             'info': info, 'lrc': new_lrc, 'lines': aligned,
             'count': len(aligned), 'total': len(_parse_lines(lyric)),
+            'wordTimed': sum(1 for x in aligned if x.get('words')),
+            'stems': stems_out,
         }
     except Exception as exc:
         info = {'ok': False, 'reason': '%s: %s' % (type(exc).__name__, exc), 'engine': 'spw-lyrics-hubertfa-htdemucs',

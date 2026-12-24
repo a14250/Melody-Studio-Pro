@@ -8,6 +8,11 @@ docs/e2e*
 docs/screenshot0*
 
 # 大体积内置二进制 / 模型（约 900MB，随安装包/免安装版分发，详见 resources/README.txt）
+resources/ffmpeg/
+resources/whisper/
+resources/spw/models/
+resources/spw/_internal/
+resources/spw/*.exe
 resources/spw/__pycache__/
 # 二进制素材与截图（README 使用外链图片）
 samples/*.wav

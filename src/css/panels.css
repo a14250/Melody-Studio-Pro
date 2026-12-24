@@ -79,26 +79,41 @@
 .piano-hint { position: absolute; right: 12px; bottom: 8px; font-size: 11px; color: var(--text-3); pointer-events: none; background: var(--material); padding: 3px 8px; border-radius: 6px; }
 
 /* ---------------------------- 混音台 ---------------------------- */
-.mixer-wrap { flex: 1 1 auto; min-height: 0; display: flex; gap: 0; overflow-x: auto; overflow-y: hidden; padding: 10px 12px 8px; background: var(--bg-panel); }
+.mixer-wrap { flex: 1 1 auto; min-height: 0; display: flex; gap: 0; overflow-x: auto; overflow-y: hidden; align-items: stretch; padding: 10px 16px 8px 12px; background: var(--bg-panel); }
 .mixer-strip {
-  width: 104px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  width: 108px; min-width: 108px; max-width: 108px; box-sizing: border-box; flex: 0 0 108px;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
   padding: 8px 8px 8px; border-radius: 12px; margin-right: 8px; background: var(--bg-input);
-  border: .5px solid transparent; transition: border-color .15s, background .15s; position: relative;
+  border: .5px solid transparent; transition: border-color .15s, background .15s; position: relative; overflow: visible;
 }
 .mixer-strip:hover { background: var(--bg-hover); }
 .mixer-strip.selected { border-color: rgba(10, 132, 255, .45); background: var(--bg-selected); }
-.mixer-strip.master { background: var(--bg-elevated); border: .5px solid var(--border); margin-right: 14px; box-shadow: var(--shadow-1); }
+.mixer-strip.master { background: var(--bg-elevated); border: .5px solid var(--border); margin-right: 16px; box-shadow: var(--shadow-1); }
 .ms-color { width: 26px; height: 4px; border-radius: 3px; flex: none; }
-.ms-name { font-size: 11.5px; font-weight: 600; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ms-pan { display: flex; align-items: center; gap: 4px; width: 100%; }
-.ms-pan input { flex: 1; }
-.ms-pan span { font-family: var(--font-mono); font-size: 9.5px; color: var(--text-3); width: 26px; text-align: right; }
+.ms-name { font-size: 11.5px; font-weight: 600; max-width: 100%; width: 100%; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ms-pan { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; min-width: 0; height: 18px; overflow: hidden; }
+.ms-pan input[type="range"] {
+  flex: 1 1 0; width: 0; min-width: 0; height: 16px; margin: 0; padding: 0;
+  -webkit-appearance: none; appearance: none; background: transparent; --pct: 50%; cursor: pointer;
+}
+.ms-pan input[type="range"]::-webkit-slider-runnable-track {
+  height: 3px; border-radius: 3px;
+  background: linear-gradient(to right, var(--accent) 0, var(--accent) var(--pct), var(--fill-control) var(--pct), var(--fill-control) 100%);
+}
+.ms-pan input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 10px; height: 10px; margin-top: -3.5px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .4), 0 0 0 .5px rgba(0, 0, 0, .15);
+}
+.ms-pan span { flex: none; font-family: var(--font-mono); font-size: 9.5px; color: var(--text-3); width: 26px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ms-pan .ms-pan-ic { width: 14px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-3); }
+.ms-pan .ms-pan-tag { flex: 1 1 0; width: auto; min-width: 0; text-align: center; letter-spacing: .4px; font-size: 9px; color: var(--text-3); }
 .ms-fader { position: relative; height: 108px; width: 34px; flex: none; display: flex; align-items: center; justify-content: center; }
-.ms-fader input[type="range"] { width: 108px; transform: rotate(-90deg); }
+.ms-fader input[type="range"] { width: 108px; max-width: none; height: 18px; flex: none; margin: 0; padding: 0; transform: rotate(-90deg); }
 .ms-db { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.ms-btns { display: flex; gap: 3px; }
+.ms-btns { display: flex; gap: 3px; justify-content: center; }
 .ms-btns .th-btn { min-width: 26px; height: 22px; }
-.ms-meters { position: absolute; right: -4px; top: 54px; height: 104px; display: flex; gap: 2px; align-items: flex-end; pointer-events: none; }
+.ms-meters { position: absolute; right: -6px; top: 54px; height: 104px; display: flex; gap: 2px; align-items: flex-end; pointer-events: none; }
+.mixer-strip.master { padding-right: 12px; }
 .ms-meter { width: 3px; height: 100%; border-radius: 2px; background: rgba(0, 0, 0, .3); position: relative; overflow: hidden; }
 .ms-meter i { position: absolute; left: 0; right: 0; bottom: 0; height: 0%; background: linear-gradient(to top, #30d158 0%, #30d158 62%, #ffd60a 82%, #ff453a 100%); border-radius: 2px; transition: height .06s linear; }
 

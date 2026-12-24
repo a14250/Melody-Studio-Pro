@@ -329,8 +329,14 @@
     /* ======================================================================
      * 标签 → 元信息
      * ==================================================================== */
-    applyTagsToMeta(r, meta, { onlyEmpty = false } = {}) {
+    applyTagsToMeta(r, meta, { onlyEmpty = false, path: pth = '' } = {}) {
       if (!r || !r.ok) return;
+      if (MS.meta) {
+        const src = MS.meta.fromSource(r, pth || '');
+        MS.meta.mergeInto(meta, src, { onlyEmpty });
+        if (S.project && meta === S.project.meta) MS.meta.syncProjectName(S.project);
+        return;
+      }
       const t = r.tags || {};
       const map = { title: t.title, artist: t.artist, album: t.album, year: t.year, genre: t.genre, comment: t.comment, composer: t.composer, track: t.track };
       for (const k of Object.keys(map)) {
@@ -339,7 +345,7 @@
         meta[k] = String(map[k]);
       }
       if (r.cover && r.cover.dataUrl && (!onlyEmpty || !meta.cover)) {
-        meta.cover = r.cover.dataUrl.length > 1.6e6 ? r.cover.dataUrl : r.cover.dataUrl;
+        meta.cover = r.cover.dataUrl;
       }
     },
   };
@@ -849,12 +855,13 @@
       const join = (...a) => window.api.pathAPI.join(...a);
       const basename = (pp) => window.api.pathAPI.basename(pp);
       const extname = (pp) => window.api.pathAPI.extname(pp);
-      let added = 0, checkpointed = false;
+      let added = 0, checkpointed = false, firstAudioAsset = null;
       const markCheckpoint = () => { if (!checkpointed) { APP.checkpoint('导入音频'); checkpointed = true; } };
       for (let i = 0; i < paths.length; i++) {
         const pth = paths[i];
         const ext = (extname(pth) || '').replace('.', '').toLowerCase();
-        const name = basename(pth, extname(pth)) || '音频';
+        const rawName = basename(pth, extname(pth)) || '音频';
+        const name = MS.meta ? (MS.meta.cleanFilename(rawName) || rawName) : rawName;
         // MIDI 文件走 MIDI 导入
         if (ext === 'mid' || ext === 'midi') {
           try { await this.importMidiPath(pth, { time: time != null ? time : null }); added++; } catch (e) { MS.toast(`MIDI 导入失败（${basename(pth)}）：${e.message}`, 'error', 4200); }
@@ -894,6 +901,7 @@
           const clip = { id: U.uid('cl'), trackId: tr.id, assetId: asset.id, name, start: at, duration: buffer.duration, inPoint: 0, rate: 1, gain: 1, fadeIn: 0, fadeOut: 0, reverse: false, envelope: null };
           p.clips.push(clip);
           if (MS.app) MS.app.setSelection('clip', [clip.id], tr.id);
+          if (!firstAudioAsset) firstAudioAsset = asset;
           added++;
         } catch (e) {
           console.error(e);
@@ -901,6 +909,10 @@
         }
       }
       if (added) {
+        // 自动读取本地标签并填入右侧「工程 · 歌曲信息」，随后后台用在线元数据源补全空字段
+        if (firstAudioAsset && MS.meta) {
+          try { await MS.meta.autofillAsset(firstAudioAsset, { reveal: true }); } catch (e) { console.warn('[autofill]', e); }
+        }
         MS.app && MS.app.touch({ headers: true });
         MS.bus.emit('assets:changed');
         MS.app && MS.app.setStatus(`已导入 ${added} 个文件 · 素材库共 ${S.assets.length} 个素材`);

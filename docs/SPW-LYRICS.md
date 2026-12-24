@@ -1,4 +1,4 @@
-# SPW-Lyrics 整合说明（Melody Studio Pro 2.3.0）
+# SPW-Lyrics 整合说明（Melody Studio Pro 2.3.2）
 
 > 本文说明 Melody Studio Pro 如何整合 [GaBoron/SPW-Lyrics](https://github.com/GaBoron/SPW-Lyrics) 的逻辑与音乐源，包括源清单、匹配与质量排序算法、支持的解码格式、在对齐/批量/UI/API 中的接入方式、缓存与限制。
 
@@ -159,7 +159,7 @@ $body = @{ command = 'lyrics.onlineResolve'; args = @{ title = '二十岁的某�
 Invoke-RestMethod -Method Post -Uri http://127.0.0.1:17320/api/execute -ContentType 'application/json; charset=utf-8' -Body $body
 ```
 
-完整端点、错误码与参数说明见 [`docs/API.md`](API.md)（2.3.0 / 98 个命令）。
+完整端点、错误码与参数说明见 [`docs/API.md`](API.md)（2.3.2 / 100 个命令，含第 99 命令 `lyrics.autoAlign`、第 100 命令 `stems.separate`）。
 
 ## 6. SPW 离线 AI 打轴引擎（HubertFA + HTDemucs，内嵌）
 
@@ -195,16 +195,24 @@ msp-spw-align.exe --audio <音频> --lyric <歌词文件> --out <结果 JSON> [-
 
 - 环境变量：`SK_MODELS=<models 目录>`（Electron 传入 `resources/spw/models`）、`SPW_FFMPEG=<ffmpeg 路径>`。
 - 退出码：0 成功；3 推理失败（结果 JSON 中 `ok:false` + `error`）；`--info` 不健康时 2。
-- 结果 JSON：`{ ok, error, info:{ok,reason,lines,aligned,skipped,mode,shift_median,shift_max,elapsed,engine,modelDir,totalElapsed}, lrc, lines:[{index,start,text}], count, total }`。
+- 结果 JSON：`{ ok, error, info:{ok,reason,lines,aligned,skipped,mode,shift_median,shift_max,elapsed,engine,modelDir,totalElapsed,wordLines}, lrc, lines:[{index,start,end,text,words:[{text,start,end}]}], count, total, wordTimed }`；每行 `words` 来自 Viterbi 音素状态路径映射到汉字/拉丁词/假名词元，`wordTimed` 为含逐字时间的行数；带 `--stems-dir` 时另有 `stems:{vocals,accompaniment}`（`--stems-only` 直接返回 `{ok,vocals,accompaniment,duration,info}`）。
 - 单独运行（Windows 测试）：见 README 或第 7 节验证记录。
+
+### 6.3b 人声 / 伴奏导出（2.3.2 新增）
+
+- **`resources/spw/spw_align.py`**：`separate_stems(audio_path, out_dir, progress, cancel_event, max_sec)` 用 HTDemucs 分离人声并写出 `vocals.wav`（16-bit PCM 立体声，居中双声道）与 `accompaniment.wav`（原曲 − 人声）；`align_lyric(..., stems_dir=...)` 在推理完成后把两条 WAV 路径写入返回结果 `stems: {vocals, accompaniment}`。
+- **`resources/spw/msp_spw_cli.py`**：新增 `--stems-dir <dir>`（打轴同时导出 stems）与 `--stems-only`（只分离不识别歌词，输出 `{ok,vocals,accompaniment,duration,info}`）；`--info` 的 `version` 为 `2.3.2`。
+- **`electron/ipc.js`**：`spw:align` 接受 `saveStems`/`stemsDir` 并传 `--stems-dir`（旧冻结 exe 不识别该参数时自动去掉 stems 参数重试并标记 `stemsUnsupported:true`）；新增 `spw:stems` 通道调用 `--stems-only --stems-dir`，缓存目录为 `userData/stems/<清理后的音频名>-<sha1(abs路径).slice(0,10)>/`，命中直接返回。`preload.js` 暴露 `window.api.spw.separateStems(opts)`。
+- **`src/js/app/stems.js`（`MS.stems`）**：解码 WAV → 创建生成的「人声」「伴奏」素材 → 移除引用原音频的片段/空旧音轨 → 在歌词轨后插入「人声」（`#ff375f`）与「伴奏」（`#30d158`）两条独立音频轨并复制原片段的 start/duration/gain/fade/包络；`splitAsset` / `splitFromMixer`（混音台工具条「分离人声 / 伴奏」按钮）。
 
 ### 6.4 Electron 接入
 
-- **主进程 `electron/ipc.js`**：`spwDir()` / `spwLaunch()` / `spwFileStatus()`；IPC `spw:info`（文件检查 + 首次 `--info` 真自检并缓存）、`spw:align`（写临时 `.lrc` → spawn exe → 解析 `SPW_PROGRESS` 经 `spw:progress` 回传 → 30 分钟超时 → 读取结果 JSON → 清理临时文件）、`spw:cancel`。
-- **预加载 `electron/preload.js`**：`window.api.spw = { info, align, cancel, onProgress }`。
-- **对齐引擎 `src/js/lyrics/align.js`**：`spwBuildLyric()` 把歌词行拼成带原时间戳（如有）的 LRC；`alignWithSpw()` 在选 `engine:'spw'`（或 `spwAlign:true`）且已有本地内嵌/在线歌词文本时直接调用 SPW（不调用 whisper）；把模型返回的开始时间回填到原歌词行（保留文本/翻译/背景），**结束时间按下一行开始 −0.10s 推算**（末行 +3.6s，夹在音频时长内），并产出与 whisper 流水线同构的 `stats`（`stats.spw` 记录 mode/aligned/skipped/shiftMedian/shiftMax/elapsed 等，`map[].via='spw'`）。进度 12%–96% 映射自 `separate/asr/align` 三阶段。
-- **界面 `src/js/shell/sheets.js`**：歌词对齐面板顶部「对齐引擎」下拉：`Whisper 模型对齐（默认）` / `SPW 离线 AI 打轴（内嵌 HubertFA + HTDemucs）`；单曲与批量均透传 `engine`；结果显示 SPW 徽标与耗时/模式/歌词来源 chip，并隐藏仅适用于 whisper 的起音吸附 chip。
-- **API `src/js/app/api.js`**：`lyrics.spwInfo`（第 98 命令，无需工程），`lyrics.align` / `lyrics.alignBatch` 新增 `engine` 与 `spwLead`；SPW 结果写回工程时 `originTag` 标注 `· SPW离线打轴`。
+- **主进程 `electron/ipc.js`**：`spwDir()` / `spwLaunch()` / `spwFileStatus()`；IPC `spw:info`（文件检查 + 首次 `--info` 真自检并缓存）、`spw:align`（写临时 `.lrc` → spawn exe → 解析 `SPW_PROGRESS` 经 `spw:progress` 回传 → 30 分钟超时 → 读取结果 JSON → 清理临时文件；2.3.2 支持 `saveStems`/`stemsDir`）、`spw:stems`（只分离人声/伴奏，带缓存）、`spw:cancel`。
+- **预加载 `electron/preload.js`**：`window.api.spw = { info, align, cancel, onProgress, separateStems }`。
+- **对齐引擎 `src/js/lyrics/align.js`**：`spwBuildLyric()` 把歌词行拼成带原时间戳（如有）的 LRC；`alignWithSpw()` 在选 `engine:'spw'`（或 `spwAlign:true`）且已有本地内嵌/在线歌词文本时直接调用 SPW（不调用 whisper）；把模型返回的开始时间与逐字 `words` 回填到原歌词行（保留文本/翻译/背景；旧版 exe 或词级缺失时用 `splitWordsByChars` 按字符均分兜底，`stats.spw.wordsMode` 标记 `model-path` / `fallback`），**结束时间按下一行开始 −0.10s 推算**（末行 +3.6s，夹在音频时长内），并产出与 whisper 流水线同构的 `stats`（`stats.spw` 记录 mode/aligned/skipped/shiftMedian/shiftMax/elapsed 等，`map[].via='spw'`）。进度 12%–96% 映射自 `separate/asr/align` 三阶段。
+- **界面 `src/js/shell/sheets.js`（2.3.2 默认全自动）**：歌词对齐面板顶部「对齐引擎」下拉：`SPW 全自动打轴（默认 · HubertFA + HTDemucs + 逐字）` / `Whisper 手动对齐（预览后应用）`；底部按钮为「全自动对齐 / 全自动批量对齐」，一键完成在线歌词→SPW 打轴→元信息清理/自动填右侧→应用歌词轨→写回原文件→生成独立「人声」「伴奏」轨；手动切 Whisper 时保持「预览→应用」流程。
+- **API `src/js/app/api.js`**：`lyrics.spwInfo`（第 98 命令，无需工程），`lyrics.align` / `lyrics.alignBatch` 新增 `engine` 与 `spwLead`，`lyrics.autoAlign`（第 99 命令：在线歌词/内嵌歌词 → SPW/whisper 自动打轴 → 清理 V0/歌手前缀与自动填歌曲信息 → 可选写回 → `separateStems` 默认生成独立人声/伴奏音轨，支持批量），`stems.separate`（第 100 命令：按 `assetId`/`path` 分离人声伴奏并生成两条独立音轨）；SPW 结果写回工程时 `originTag` 标注 `· SPW离线打轴`。
+- **写回 `electron/media-tags.js` / `src/js/app/exporter.js`**：覆盖写回始终先读取原文件标签，仅非空字段覆盖（标题为空/为「未命名工程」时回退源标题或文件名），封面 `undefined` 保留、`''` 移除；MP3 保留未管理 ID3 帧；写入走同目录临时文件读回校验后原子替换，不生成 `.bak`。
 
 ### 6.5 性能与限制
 
@@ -224,10 +232,14 @@ msp-spw-align.exe --audio <音频> --lyric <歌词文件> --out <结果 JSON> [-
 | `node tests/media-tags.test.js` | 76/76 通过 |
 | 实时样例 | `晴天/周杰伦` → lunabeat（逐字，约 6.2s）；`Idol/YOASOBI` → amll（逐字，约 4.3s） |
 | MusicBrainz | Node 环境偶发 HTTP 503（curl 直连 200）；失败不影响主流程 |
-| `node tests/spw-align.test.js` | 25/25 通过（两个模型文件大小、HubertFA 词典与读音表、exe 与 `_internal` 运行时、Python 脚本可编译、Electron 接入点、文档 98 命令口径） |
+| `node tests/spw-align.test.js` | 25/25 通过（两个模型文件大小、HubertFA 词典与读音表、exe 与 `_internal` 运行时、Python 脚本可编译、Electron 接入点、文档 100 命令口径） |
 | `PATH=/tmp/fake-spw-bin:$PATH xvfb-run -a electron . --eval=tests/e2e-spw-align.js` | 通过：对齐面板引擎下拉含 `whisper`/`spw`；`lyrics.align engine:"spw"` 返回 8 行、`via` 全为 `spw`、行尾按下一行 −0.10s 推算、末行夹到 32.0s、`stats.spw` 字段完整；`lyrics.alignBatch engine:"spw"` 正确透传；无歌词素材返回 `NO_LYRICS` |
-| `xvfb-run -a electron . --eval=tests/e2e-online-lyrics.js` | 通过：`/api/commands` 98 个命令；`lyrics.spwInfo` 在 Linux Python 回退模式返回 `available:true`；在线歌词源 12 可用、检索/抓取/解析/应用与 42 行歌词载入正常 |
+| `xvfb-run -a electron . --eval=tests/e2e-online-lyrics.js` | 通过：`/api/commands` 100 个命令（当前口径）；`lyrics.spwInfo` 在 Linux Python 回退模式返回 `available:true`；在线歌词源 12 可用、检索/抓取/解析/应用与 42 行歌词载入正常 |
+| Windows 真机 2.3.1（重新冻结 exe） | `msp-spw-align.exe --info` 自检通过（`frozen:true`，HTDemucs / HubertFA 模型、词典、中文读音表齐全）；《青花瓷》45 秒片段实测 15.2s，41 行全部输出模型级逐字 `words`（`wordTimed:41`），无降级 |
 | Windows 真机 2.3.0（免安装） | `lyrics.spwInfo` 自检通过（`mode:"exe"`、`frozen:true`、两个模型大小与词典均正确）；独立 `msp-spw-align.exe` 推理实测《青花瓷》44 行 `anchored`、338.9s |
+| `e2e-fix6.js`（2.3.2 四项功能回归） | 通过：V0 清理与标题/歌手拆分；导入后右侧歌曲信息自动填写（`title/artist/album`）；对齐面板默认 SPW 全自动一键完成 78 行打轴→写回（读回校验、无 `.bak`、标题 `凑热闹`/歌手 `By2`/专辑 `成人礼`）→ 生成「人声」「伴奏」两轨，混音台通道为「主输出 / 人声 / 伴奏」且两推子分别设到 `0.45`（-6.9 dB）/ `1.25`（+1.9 dB）；API 100 命令、`lyrics.autoAlign` 返回 `metaApplied/stems`、`stems.separate` 二次调用命中缓存 `already:true` |
+| Windows 真机 2.3.2（重新冻结 exe） | `msp-spw-align.exe --info` 显示 `version:2.3.2`；`--stems-only --stems-dir` 实测导出 `vocals.wav` / `accompaniment.wav` 并可重复命中缓存 |
+| `e2e-fix5.js`（xvfb + 假 SPW CLI 逐字） | 通过：空白工程覆盖写回后原标签保留且无 `.bak`；混音台 6 条通道条宽度 108px、声像滑杆无溢出；拖动播放轴 320ms 边缘自动滚动 360px 且播放头前进；清空歌词后来源/当前行重置；`lyrics.autoAlign` 产出模型逐字 `words`（`wordTimed:8`、`wordsMode:"model-path"`）并写回原 FLAC 保留标题/歌手/歌词 |
 | 内存占用 | Demucs + HubertFA 同时加载推理峰值 >4GB；4GB 内存云主机会被系统终止，建议 **8GB 以上内存** |
 
 ## 8. 已知限制与后续

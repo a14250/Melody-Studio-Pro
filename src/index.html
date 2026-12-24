@@ -234,6 +234,7 @@
               <button class="btn btn-sm" id="ly-words" data-icon="sparkles" data-icon-size="14" title="没有逐字时间的行按字数自动均分（逐字歌词 / YRC / QRC / TTML）">逐字</button>
               <span class="pt-sep"></span>
               <button class="btn btn-sm" id="ly-validate" data-icon="check" data-icon-size="14" title="检测时间戳冲突、重叠、倒序">校验 <span class="badge" id="ly-issue-count" style="display:none">0</span></button>
+              <button class="btn btn-sm btn-danger" id="ly-clear" data-icon="trash" data-icon-size="14" title="清空歌词轨道上的全部歌词行（可在撤销中恢复）">清空</button>
               <button class="btn btn-sm" id="ly-writeback" data-icon="save" data-icon-size="14" title="把当前歌词与歌曲信息写回音频文件的内嵌标签（USLT / SYLT / TXXX / Vorbis / ©lyr）">写回</button>
               <button class="btn btn-sm" id="ly-export" data-icon="export" data-icon-size="14" title="导出 LRC / A2 / SRT / VTT / TTML / YRC / QRC / TXT">导出</button>
               <button class="btn btn-sm" id="ly-style" data-icon="palette" data-icon-size="14" title="调整歌词舞台的字体、大小、颜色">样式</button>
@@ -295,6 +296,7 @@
           <!-- 混音台 -->
           <div id="mixer" class="panel-page hidden">
             <div class="panel-toolbar">
+              <button class="btn btn-sm" id="mixer-split-stems" data-icon="wave" data-icon-size="14" title="用 HTDemucs 把当前歌曲分离为独立的人声 / 伴奏音轨，分别调节音量">分离人声/伴奏</button>
               <button class="btn btn-sm" id="mixer-add-group" data-icon="group" data-icon-size="14" title="新建音轨分组，统一控制一组音轨">新建分组</button>
               <button class="btn btn-sm" id="mixer-reset" data-icon="refresh" data-icon-size="14" title="所有音轨与分组恢复默认音量 / 声像 / 静音 / 独奏">重置混音</button>
               <span class="grow"></span>
@@ -338,6 +340,7 @@
 <!-- 脚本（经典脚本，按依赖顺序加载） -->
 <script src="js/core/util.js"></script>
 <script src="js/core/state.js"></script>
+<script src="js/core/meta.js"></script>
 <script src="js/lyrics/formats.js"></script>
 <script src="js/lyrics/align.js"></script>
 <script src="js/audio/wav.js"></script>
@@ -353,6 +356,7 @@
 <script src="js/shell/sheets.js"></script>
 <script src="js/app/project.js"></script>
 <script src="js/app/exporter.js"></script>
+<script src="js/app/stems.js"></script>
 <script src="js/app/menus.js"></script>
 <script src="js/app/shortcuts.js"></script>
 <script src="js/app/app.js"></script>

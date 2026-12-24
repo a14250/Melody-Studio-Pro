@@ -630,8 +630,9 @@
     return { removed: before - p.lyrics.length, count: p.lyrics.length };
   });
 
-  reg('lyrics.clear', 'lyrics', '清空全部歌词', {}, async () => {
-    const p = P(); MS.app.checkpoint('清空歌词'); p.lyrics = [];
+  reg('lyrics.clear', 'lyrics', '清空全部歌词（同时清除歌词来源标记，可撤销）', {}, async () => {
+    const p = P(); MS.app.checkpoint('清空歌词'); p.lyrics = []; p.lyricMeta = { source: '', format: 'lrc', origin: '' };
+    if (MS.lyricEditor) MS.lyricEditor.current = null;
     MS.app.clearSelection(); MS.app.touch(); MS.lyricEditor.render();
     return { count: 0 };
   });
@@ -753,7 +754,8 @@
     if (a.apply === false) return out;
     const p = P();
     MS.app.checkpoint('读取内嵌歌词');
-    MS.app.applyTagsToMeta(r, p.meta, { onlyEmpty: true });
+    MS.app.applyTagsToMeta(r, p.meta, { onlyEmpty: true, path: pth });
+    if (MS.meta) MS.meta.syncProjectName(p);
     const made = parsed.lines.map((l) => F.makeLine(l));
     if (a.mode === 'append') p.lyrics = F.sorted(p.lyrics.concat(made)); else p.lyrics = made;
     applyLyricMeta(p, 'embed', item.format, `${item.label || item.field} · ${bn(pth)}`);
@@ -766,9 +768,10 @@
 
   reg('lyrics.writeEmbedded', 'lyrics', '把当前歌词与元信息写入音频文件标签（内嵌歌词）', {
     srcPath: { type: 'string', desc: '源音频路径（默认用工程记录的内嵌来源）' }, assetId: { type: 'string', desc: '素材库素材 id（替代 srcPath）' },
-    outPath: { type: 'string', desc: '输出到新文件（推荐，不改原文件）' }, overwrite: { type: 'boolean', desc: 'true 时覆盖原文件（自动创建 .bak 备份）' },
+    outPath: { type: 'string', desc: '输出到新文件（推荐，不改原文件）' }, overwrite: { type: 'boolean', desc: 'true 时覆盖原文件（临时文件读回校验后原子替换，失败不改动原文件；不生成 .bak）' },
     sylt: { type: 'boolean', desc: 'MP3 同时写 SYLT 同步歌词（默认 true）' }, ttml: { type: 'boolean', desc: 'M4A/MP4 写 TTML（默认 false）' },
-    txxx: { type: 'boolean', desc: 'MP3 写 TXXX 扩展帧（默认 true）' }, embedCover: { type: 'boolean', desc: '是否写入封面（默认按工程设置）' }
+    txxx: { type: 'boolean', desc: 'MP3 写 TXXX 扩展帧（默认 true）' }, embedCover: { type: 'boolean', desc: '是否写入封面（默认按工程设置）' },
+    onlineMeta: { type: 'boolean', desc: '缺失标题/歌手/专辑/年份/封面时，用 SPW-Lyrics 在线元数据源自动补全（默认 true；只补缺失项）' }
   }, async (a) => {
     const p = P(); if (!p.lyrics.length) throw fail('NO_LYRICS', '还没有歌词可以写入');
     let src = absPath(a.srcPath);
@@ -782,18 +785,24 @@
     let dest = absPath(a.outPath || '');
     if (!dest) {
       if (a.overwrite === true) {
-        try { await window.api.copyFile(src, src + '.bak'); } catch (e) { throw fail('BACKUP_FAILED', '创建备份失败：' + (e.message || e)); }
-        dest = src;
+        dest = src; // 事务式写入：主进程先写临时文件并读回校验，再原子替换
       } else throw fail('INVALID_ARGS', '需要提供 outPath，或传 overwrite:true 覆盖原文件');
     }
     const meta = MS.exporter.buildTagMeta({ sylt: a.sylt !== false, ttml: !!a.ttml, txxx: a.txxx !== false });
     if (a.embedCover === false) meta.cover = undefined;
+    MS.exporter.syncMetaWithSource && MS.exporter.syncMetaWithSource(meta, info, src);
+    let onlineMeta = null;
+    if (a.onlineMeta !== false) {
+      const assetInfo = { path: src, duration: (S.assets.find((x) => x.path === src) || {}).duration || 0 };
+      try { onlineMeta = await MS.exporter.enrichTagMetaFromOnline(meta, info, assetInfo); } catch { onlineMeta = null; }
+    }
+    if (MS.meta) { meta.title = MS.meta.stripV0(meta.title); meta.artist = MS.meta.stripV0(meta.artist); }
     const res = await window.api.tags.write(src, dest, meta);
     if (!res || res.ok === false) throw fail('WRITE_FAILED', (res && res.error) || '写入失败');
     let rb = null;
     try { rb = await window.api.tags.read(dest); } catch {}
     const fields = ((rb && rb.lyrics) || []).map((x) => ({ field: x.field, format: x.format, label: x.label, chars: x.chars }));
-    return { ok: true, src, dest, format: (rb && rb.format) || res.format || '', lyricFields: fields, lyricCount: (rb && rb.lyricCount) || fields.length, hasLyrics: !!(rb && rb.hasLyrics), lyrics: p.lyrics.length };
+    return { ok: true, src, dest, format: (rb && rb.format) || res.format || '', lyricFields: fields, lyricCount: (rb && rb.lyricCount) || fields.length, hasLyrics: !!(rb && rb.hasLyrics), lyrics: p.lyrics.length, tags: (rb && rb.tags) || res.tags || {}, cover: !!(rb && rb.cover), verified: !!res.verified, onlineMeta: onlineMeta && onlineMeta.enriched ? { fields: onlineMeta.fields, source: onlineMeta.source || '' } : null };
   });
 
   reg('lyrics.setStyle', 'lyrics', '调整歌词舞台样式（字体/字号/颜色/描边/高亮/背景/对齐）', { patch: { type: 'object', required: true, desc: '{ fontFamily, fontSize, weight, color, dim, highlight, accent, background, align, showTranslation, karaoke, blurCover, lineGap }' } }, async (a) => {
@@ -943,6 +952,26 @@
     if (!r || r.ok === false && r.error) throw fail('SPW_ERROR', (r && (r.error || r.reason)) || '读取 SPW 打轴引擎状态失败');
     return r;
   });
+  reg('stems.separate', 'lyrics', '人声 / 伴奏分离：用 SPW 内置 HTDemucs 模型把歌曲分离为 vocals.wav 与 accompaniment.wav，并在工程中生成「人声」「伴奏」两条独立音轨（混音台分别调节音量 / 静音 / 独奏 / 声像）', {
+    assetId: { type: 'string', desc: '素材库音频素材 id（与 path 二选一）' },
+    path: { type: 'string', desc: '本地音频路径（不在素材库时自动导入）' },
+    apply: { type: 'boolean', desc: '是否把分离结果载入当前工程为独立音轨（默认 true）' },
+    force: { type: 'boolean', desc: 'true = 忽略缓存重新分离（默认 false）' }
+  }, async (a) => {
+    let asset = null;
+    if (a.assetId) asset = S.assets.find((x) => x.id === a.assetId) || null;
+    if (!asset && a.path) {
+      const pth = absPath(a.path);
+      if (!(await window.api.exists(pth))) throw fail('NOT_FOUND', '音频文件不存在：' + pth);
+      asset = S.assets.find((x) => x.path === pth) || null;
+      if (!asset) { await MS.ops.importPaths([pth]); asset = S.assets.find((x) => x.path === pth) || null; }
+    }
+    if (!asset) throw fail('NOT_FOUND', '找不到音频素材（请传 assetId / path，或先导入歌曲）');
+    const r = await MS.stems.splitAsset(asset, { addTracks: a.apply !== false, checkpoint: true, force: !!a.force });
+    if (!r || !r.ok) throw fail(r && r.unsupported ? 'UNSUPPORTED' : 'STEMS_FAILED', (r && r.error) || '人声 / 伴奏分离失败');
+    return r;
+  });
+
   reg('lyrics.align', 'lyrics', '歌词对齐：用 whisper.cpp 模型识别人声时间轴，以内嵌/在线歌词为文本权威与时间权重融合（残差大时自动降权），再用频谱 onset 吸附起音、人声能量检测行尾；漏句自动局部补识别', {
     assetId: { type: 'string', desc: '素材库里的音频素材 id（与 path 二选一）' },
     path: { type: 'string', desc: '本地音频文件路径（不存在于素材库时会先导入）' },
@@ -1028,6 +1057,119 @@
     const res = await MS.lyricsAlign.alignBatch(ids, opts, null);
     return res;
   });
+
+  reg('lyrics.autoAlign', 'lyrics', '全自动打轴 + 歌曲信息写回（SPW-Lyrics 工作流）：自动读取内嵌/在线歌词 → SPW 离线 AI 打轴（含逐字时间，无歌词时自动回退 Whisper）→ 自动清理标题中的 (V0)/歌手前缀并填右侧歌曲信息 → 可选写回原文件 → 单曲自动生成独立人声/伴奏音轨', {
+    assetId: { type: 'string', desc: '单曲素材 id（与 path / assetIds / paths / all 多选一）' },
+    path: { type: 'string', desc: '单曲本地音频路径（不在素材库时自动导入）' },
+    assetIds: { type: 'string[]', desc: '批量素材 id 列表' },
+    paths: { type: 'string[]', desc: '批量本地音频路径列表' },
+    all: { type: 'boolean', desc: 'true = 处理素材库中所有带本地路径的音频素材' },
+    writeBack: { type: 'boolean', desc: 'true = 把对齐后的歌词与歌曲属性写回原音频文件（仅用对齐结果歌词；原标签保留，缺失属性/封面在线补全；事务式写入失败不改原文件）' },
+    onlineMeta: { type: 'boolean', desc: '写回时在线补全缺失的标题/歌手/专辑/年份/封面（默认 true）' },
+    onlineLyrics: { type: 'boolean', desc: '是否启用在线歌词源（默认 true）' },
+    onlineMode: { type: 'string', enum: ['auto', 'always', 'fallback', 'off'], desc: '在线歌词策略（默认 auto）' },
+    engine: { type: 'string', enum: ['spw', 'whisper'], desc: '首选引擎（默认 spw；无歌词/SPW 不可用时自动回退 whisper）' },
+    spwLead: { type: 'number', desc: 'SPW 行首提前量（秒，默认 0.45）' },
+    sylt: { type: 'boolean', desc: 'MP3 写回时同时写 SYLT 逐行同步歌词（默认 true）' }, ttml: { type: 'boolean', desc: 'M4A/MP4 写回 TTML（默认 false）' }, txxx: { type: 'boolean', desc: 'MP3 写回 TXXX:LYRICS（默认 true）' },
+    apply: { type: 'boolean', desc: '单曲时是否把结果载入当前工程歌词轨（默认 true）' }, mode: { type: 'string', enum: ['replace', 'append'], desc: '单曲载入方式（默认 replace）' },
+    separateStems: { type: 'boolean', desc: 'SPW 打轴时同时导出 HTDemucs 人声/伴奏并在单曲应用时生成独立音轨（默认 true）' },
+    includeLines: { type: 'boolean', desc: '返回结果是否包含歌词行（默认 true）' }
+  }, async (a) => {
+    const ids = [];
+    if (a.assetId) ids.push(a.assetId);
+    if (Array.isArray(a.assetIds)) for (const id of a.assetIds) if (id && !ids.includes(id)) ids.push(id);
+    const pathList = [];
+    if (a.path) pathList.push(absPath(a.path));
+    if (Array.isArray(a.paths)) for (const pp of a.paths) if (pp) pathList.push(absPath(pp));
+    for (const pth of pathList) {
+      if (!(await window.api.exists(pth))) throw fail('NOT_FOUND', '音频文件不存在：' + pth);
+      let as = S.assets.find((x) => x.path === pth);
+      if (!as) { await MS.ops.importPaths([pth]); as = S.assets.find((x) => x.path === pth) || S.assets[S.assets.length - 1]; }
+      if (as && !ids.includes(as.id)) ids.push(as.id);
+    }
+    if (!ids.length && a.all === true) S.assets.filter((x) => x.path && !x.generated).forEach((x) => ids.push(x.id));
+    const assets = ids.map((id) => S.assets.find((x) => x.id === id)).filter(Boolean);
+    if (!assets.length) throw fail('NO_ASSETS', '没有可处理的音频素材（请传 assetId / path / assetIds / paths / all:true，或先导入歌曲）');
+    const enginePref = String(a.engine || 'spw').toLowerCase() === 'whisper' ? 'whisper' : 'spw';
+    const separateStems = a.separateStems !== false;
+    const baseOpts = {
+      ...alignOptsFromArgs(a),
+      engine: enginePref, useEmbedded: a.useEmbedded !== false, reAsr: a.reAsr !== false, snap: a.snap !== false, maxLocalGaps: 6,
+      onlineLyrics: a.onlineLyrics !== false, onlineMode: a.onlineMode || 'auto', onlineCache: a.onlineCache !== false, onlineTimeoutMs: a.onlineTimeoutMs || 25000,
+      saveStems: separateStems
+    };
+    const includeLines = a.includeLines !== false;
+    const results = [];
+    for (let idx = 0; idx < assets.length; idx++) {
+      const asset = assets[idx];
+      const batch = { index: idx, total: assets.length, assetId: asset.id, assetName: asset.name };
+      const prog = (stage, percent, message) => { if (MS.bus) MS.bus.emit('align:progress', { batch, stage, percent, message }); };
+      prog('batch-start', 0, `[${idx + 1}/${assets.length}] ${asset.name}`);
+      try {
+        let usedEngine = enginePref;
+        let r;
+        try {
+          r = await MS.lyricsAlign.alignAsset(asset, { ...baseOpts, engine: usedEngine }, null);
+        } catch (err) {
+          const code = err && err.code;
+          if (usedEngine === 'spw' && ['NO_LYRICS', 'SPW_UNAVAILABLE', 'SPW_FAILED', 'SPW_EMPTY'].includes(code)) {
+            usedEngine = 'whisper';
+            r = await MS.lyricsAlign.alignAsset(asset, { ...baseOpts, engine: 'whisper' }, null);
+          } else throw err;
+        }
+        const item = {
+          assetId: asset.id, assetName: asset.name, path: asset.path || '', ok: true, engine: usedEngine,
+          count: r.lines.length, duration: r.duration, stats: r.stats, usedEmbedded: r.usedEmbedded,
+          embeddedSource: r.embeddedSource || '', onlineSource: r.onlineSource || '',
+          via: Array.isArray(r.map) ? r.map.map((m) => m.via) : [],
+          stems: r.stems || null, meta: r.meta || null
+        };
+        if (includeLines) item.lines = r.lines;
+        let wb = null;
+        if (a.writeBack === true && asset.path) {
+          wb = await MS.exporter.writeResultBack(asset.path, r.lines, { sylt: a.sylt !== false, ttml: !!a.ttml, txxx: a.txxx !== false, onlineMeta: a.onlineMeta !== false, duration: r.duration || asset.duration || 0 });
+        }
+        item.writeBack = wb;
+        results.push(item);
+      } catch (e) {
+        results.push({ assetId: asset.id, assetName: asset.name, path: asset.path || '', ok: false, code: (e && e.code) || 'ALIGN_FAILED', error: String((e && e.message) || e), writeBack: null });
+      }
+      prog('batch-item-done', 100, `[${idx + 1}/${assets.length}] ${asset.name} 完成`);
+    }
+    let applied = false, metaApplied = null, stemsResult = null;
+    if (assets.length === 1 && results[0] && results[0].ok) {
+      const r0 = results[0];
+      const asset0 = assets[0];
+      if (MS.meta) { try { metaApplied = MS.meta.applyAlignMeta(r0, asset0, { reveal: true }); } catch {} }
+      if (a.apply !== false) {
+        const p = P();
+        MS.app.checkpoint('全自动打轴');
+        const made = r0.lines.map((l) => F.makeLine(l));
+        if (a.mode === 'append') p.lyrics = F.sorted(p.lyrics.concat(made)); else p.lyrics = made;
+        const originTag = r0.engine === 'spw' ? ' · SPW全自动打轴' : ' · 全自动打轴(Whisper)';
+        applyLyricMeta(p, 'align', 'lrc', `全自动打轴 · ${r0.assetName}${originTag}${r0.embeddedSource === 'online' ? ' · 在线歌词' : ''}`);
+        MS.app.clearSelection(); MS.app.touch(); MS.lyricEditor.render(); MS.app.openBottom('lyrics');
+        applied = true;
+      }
+      if (separateStems && r0.stems) {
+        if (MS.stems) {
+          try { stemsResult = await MS.stems.attachStems(asset0, r0.stems, { checkpoint: false }); } catch (e) { stemsResult = { ok: false, error: String((e && e.message) || e) }; }
+        }
+        if (!stemsResult) stemsResult = { ok: true, attached: false, ...r0.stems };
+      }
+      if (r0.writeBack && r0.writeBack.ok) {
+        try { MS.meta && MS.meta.applyToProject(MS.meta.fromSource({ ok: true, tags: r0.writeBack.tags || {} }, asset0.path), { onlyEmpty: true, reveal: false }); } catch {}
+      }
+    }
+    const succeeded = results.filter((r) => r.ok).length;
+    return {
+      ok: true, total: assets.length, succeeded, failed: results.length - succeeded,
+      applied, count: applied ? P().lyrics.length : null, metaApplied, stems: stemsResult,
+      results, ...(assets.length === 1 && includeLines && results[0] && results[0].lines ? { lines: results[0].lines, assetId: results[0].assetId, assetName: results[0].assetName, path: results[0].path || '', duration: results[0].duration, stats: results[0].stats, usedEmbedded: results[0].usedEmbedded, embeddedSource: results[0].embeddedSource, onlineSource: results[0].onlineSource, engine: results[0].engine, writeBack: results[0].writeBack, meta: P().meta } : {})
+    };
+  });
+
+
 
   /* ==========================================================================
    * 9) 导出（混缩 / 分轨 / 选区）

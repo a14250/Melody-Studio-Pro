@@ -1,0 +1,87 @@
+#!/usr/bin/python3
+# -*- coding: utf-8 -*-
+"""测试用假 SPW CLI：拦截 python3 调用，返回确定性的行/逐字时间并生成合法 WAV 人声/伴奏。"""
+import os
+import sys
+import json
+import wave
+import struct
+
+def arg(name, default=''):
+    for i, a in enumerate(sys.argv):
+        if a == name and i + 1 < len(sys.argv):
+            return sys.argv[i + 1]
+    return default
+
+def flag(name):
+    return name in sys.argv
+
+def make_wav(path, seconds=1.2, sr=44100):
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    n = int(seconds * sr)
+    frames = bytearray()
+    for i in range(n):
+        v = int(3000 * (1 if (i // 400) % 2 == 0 else -1))
+        frames += struct.pack('<hh', v, v)
+    with wave.open(path, 'wb') as wf:
+        wf.setnchannels(2); wf.setsampwidth(2); wf.setframerate(sr)
+        wf.writeframes(bytes(frames))
+    return path
+
+def make_stems(stems_dir):
+    os.makedirs(stems_dir, exist_ok=True)
+    v = make_wav(os.path.join(stems_dir, 'vocals.wav'), 1.2)
+    a = make_wav(os.path.join(stems_dir, 'accompaniment.wav'), 1.2)
+    return {'vocals': v, 'accompaniment': a, 'duration': 1.2}
+
+def progress(stage, frac):
+    sys.stderr.write('SPW_PROGRESS %s %.4f\n' % (stage, frac)); sys.stderr.flush()
+
+def main():
+    if flag('--info'):
+        print(json.dumps({'ok': True, 'engine': 'spw-lyrics-hubertfa-htdemucs', 'version': '2.3.2', 'status': {'ok': True, 'reason': ''}}, ensure_ascii=False))
+        return 0
+    audio = arg('--audio')
+    out = arg('--out')
+    stems_dir = arg('--stems-dir')
+    if flag('--stems-only'):
+        if not audio or not stems_dir:
+            print(json.dumps({'ok': False, 'error': '缺少 --audio 或 --stems-dir'}, ensure_ascii=False)); return 2
+        progress('separate', 0.2); progress('separate', 0.8)
+        st = make_stems(stems_dir)
+        res = {'ok': True, 'vocals': st['vocals'], 'accompaniment': st['accompaniment'], 'duration': st['duration'], 'info': {'ok': True}}
+        print(json.dumps(res, ensure_ascii=False)); return 0
+    lyric_file = arg('--lyric')
+    lines = []
+    try:
+        with open(lyric_file, 'r', encoding='utf-8-sig') as f:
+            for raw in f:
+                t = raw.strip()
+                if not t: continue
+                # 去掉形如 [00:01.00] 的已有时间戳
+                if t.startswith('[') and ']' in t:
+                    t = t.split(']', 1)[1].strip()
+                if t: lines.append(t)
+    except Exception:
+        pass
+    progress('separate', 0.5); progress('asr', 0.6); progress('align', 0.9)
+    aligned = []
+    for i, text in enumerate(lines):
+        start = round(0.5 + i * 0.8, 3)
+        end = round(start + 0.62, 3)
+        chars = list(text)
+        n = max(1, len(chars))
+        words = [{'text': c, 'start': round(start + j * 0.62 / n, 3), 'end': round(start + (j + 1) * 0.62 / n, 3)} for j, c in enumerate(chars)]
+        aligned.append({'index': i, 'start': start, 'end': end, 'text': text, 'words': words})
+    stems = make_stems(stems_dir) if stems_dir else None
+    info = {'ok': True, 'mode': 'free', 'lines': len(aligned), 'aligned': len(aligned), 'skipped': 0, 'shift_median': 0.25, 'shift_max': 0.6, 'elapsed': 0.12, 'wordLines': len(aligned), 'stems': stems}
+    lrc = '\n'.join('[%02d:%05.2f]%s' % (int(x['start']) // 60, x['start'] % 60, x['text']) for x in aligned)
+    res = {'ok': True, 'error': '', 'info': info, 'lrc': lrc, 'lines': aligned, 'count': len(aligned), 'total': len(lines), 'wordTimed': len(aligned), 'stems': stems}
+    if out:
+        with open(out, 'w', encoding='utf-8') as f: json.dump(res, f, ensure_ascii=False)
+    else:
+        print(json.dumps(res, ensure_ascii=False))
+    return 0
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -37,10 +37,10 @@ ok(align.includes("via: 'spw'") && align.includes('nextStart - 0.10'), 'align.js
 const api = read('src/js/app/api.js');
 ok(api.includes("reg('lyrics.spwInfo'") && api.includes("enum: ['whisper', 'spw']"), 'api.js 注册 lyrics.spwInfo 与 engine 参数');
 ok(/lyrics\\\.spwInfo/.test(api) || api.includes('lyrics\\.spwInfo') || api.includes('lyrics.spwInfo)/'), 'lyrics.spwInfo 无需工程即可调用');
-ok(read('src/js/shell/sheets.js').includes('SPW 离线 AI 打轴（内嵌 HubertFA + HTDemucs）'), 'sheets.js 对齐引擎下拉');
+ok(read('src/js/shell/sheets.js').includes('SPW 全自动打轴（默认'), 'sheets.js 对齐引擎下拉');
 
 console.log('文档口径');
-ok(read('README.md').includes('98 个接口命令') && !read('README.md').includes('97 个接口命令'), 'README 命令数 98');
+ok(read('README.md').includes('100 个接口命令') && !read('README.md').includes('99 个接口命令'), 'README 命令数 100');
 ok(read('docs/API.md').includes('#### 98. `lyrics.spwInfo`'), 'API.md 第 98 条 lyrics.spwInfo');
 ok(read('docs/SPW-LYRICS.md').includes('## 6. SPW 离线 AI 打轴引擎'), 'SPW-LYRICS.md 离线引擎章节');
 
