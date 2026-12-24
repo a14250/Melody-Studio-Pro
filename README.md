@@ -11,7 +11,7 @@
 | [Melody Studio Pro 2.3.0 免安装版 ZIP](https://aka.doubaocdn.com/s/6Cn96hi3Vp) | 约 645 MB | 解压即用 |
 | [SHA256 校验和](https://aka.doubaocdn.com/s/0a5UAEuiEU) | — | 2.3.0 安装包 / ZIP 校验值 |
 
-> 本仓库仅提交源码、文档与脚本（约 2 MB 文本）；`resources/` 下的模型、ffmpeg、whisper 与 SPW 推理程序体积约 900 MB，因 GitHub 仓库大小限制不纳入 Git，已随上述安装包 / 免安装版分发。源码运行所需依赖与放置方式见下方「运行」与 `resources/README.txt`。
+> 本仓库已包含全部内置组件（ffmpeg、whisper.cpp 与 Whisper Base、SPW 的 HTDemucs + HubertFA 模型、ONNX Runtime 推理程序 `msp-spw-align.exe`）。因 GitHub 单文件 100MB 硬限制，4 个大于 45MB 的文件以 `.partNNN` 分片提交，克隆后执行 `node tools/restore-resources.js` 即可按 SHA-256 校验并还原；其余文件可直接使用。
 
 ![主界面（深色）](https://aka.doubaocdn.com/s/2wfA3L2P7Z)
 
@@ -67,7 +67,10 @@
 # 1) 安装依赖（国内可加 ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/）
 npm install
 
-# 2) 启动
+# 2) 还原分片的大体积资源（ffmpeg / whisper 模型 / SPW 模型，校验 SHA-256）
+node tools/restore-resources.js
+
+# 3) 启动
 npm start
 # 或者直接打开示例工程
 npm start -- "samples/示例工程.mep"
@@ -90,7 +93,7 @@ npm run dist:mac
 
 打包产物在 `release/`。`resources/` 目录会原样复制进安装包的 `resources/`（内置 ffmpeg、whisper.cpp 与 Base 模型）；`tools/msp-cli.*` 与 `docs/API.md` 也会复制到 `安装目录/resources/tools/` 与 `resources/docs/`。
 
-> 仓库不含 `resources/` 下的大体积二进制（ffmpeg / whisper / SPW 模型与推理程序，约 900 MB）；从源码打包前请从安装包/免安装版复制对应目录，或按 `resources/README.txt` 的说明放置。
+> `resources/` 下 4 个大文件（`ffmpeg.exe`、`ggml-base.bin`、`htdemucs_embedded.onnx`、HubertFA `model.onnx`）以 `.partNNN` 分片提交；从源码启动或打包前请先执行 `node tools/restore-resources.js` 还原（校验 SHA-256，约需 1GB 可用磁盘）。
 
 ## 🧩 内置本地组件（2.1 开箱即用）
 

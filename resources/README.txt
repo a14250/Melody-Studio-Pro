@@ -29,6 +29,16 @@ Melody Studio Pro 2.3.0 — 内置本地组件目录
    无人声（纯音乐/伴奏）自动跳过。单曲约 3–6 分钟（CPU 而定）。命令行入口：msp-spw-align.exe --info / --audio ... --lyric ... --out ...
    相关 API：lyrics.spwInfo（自检）、lyrics.align / lyrics.alignBatch（engine:"spw"）。
 
+分片还原（GitHub 仓库）
+------------------------
+GitHub 单文件上限 100MB，以下 4 个大文件以 .partNNN 分片提交在本目录对应路径旁：
+  resources/ffmpeg/ffmpeg.exe.part001..002
+  resources/whisper/models/ggml-base.bin.part001..004
+  resources/spw/models/htdemucs_embedded.onnx.part001..005
+  resources/spw/models/1218_hfa_model_new_dict/model.onnx.part001..010
+克隆后执行：node tools/restore-resources.js
+脚本会按顺序拼接、核对 SHA-256 并生成原文件；安装包 / 免安装版已内置还原后的完整文件，无需执行。
+
 许可说明
 --------
 - SPW-Lyrics：MIT License（https://github.com/GaBoron/SPW-Lyrics）；HubertFA：https://github.com/wolfgitpr/HubertFA；HTDemucs：MIT（timcsy/demucs-web-onnx）；ONNX Runtime：MIT
