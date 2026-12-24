@@ -1,0 +1,248 @@
+{
+  "ok": true,
+  "version": "2.0.0",
+  "when": "2026-12-22T18:49:23.118Z",
+  "checks": [
+    {
+      "name": "app-ready",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "ipc-bridge",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "project-loaded",
+      "ok": true,
+      "detail": "晚风写信（示例工程）"
+    },
+    {
+      "name": "dom-titlebar",
+      "ok": true,
+      "detail": "menus=7"
+    },
+    {
+      "name": "dom-controlbar",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dom-workspace",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dom-bottom",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "css-theme",
+      "ok": true,
+      "detail": "dark"
+    },
+    {
+      "name": "css-tokens",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fonts-apple",
+      "ok": true,
+      "detail": "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", \"SF Pro Di"
+    },
+    {
+      "name": "tracks-rendered",
+      "ok": true,
+      "detail": "heads=4 tracks=4"
+    },
+    {
+      "name": "timeline-canvas-nonblank",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "ruler-canvas-nonblank",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "clips-count",
+      "ok": true,
+      "detail": "clips=2 midi=1"
+    },
+    {
+      "name": "assets-decoded",
+      "ok": true,
+      "detail": "buffers=2/2"
+    },
+    {
+      "name": "lyrics-rendered",
+      "ok": true,
+      "detail": "rows=8 lyrics=8"
+    },
+    {
+      "name": "lyrics-timed",
+      "ok": true,
+      "detail": "timed=8"
+    },
+    {
+      "name": "markers",
+      "ok": true,
+      "detail": "markers=4"
+    },
+    {
+      "name": "sidebar-assets",
+      "ok": true,
+      "detail": "items=2"
+    },
+    {
+      "name": "inspector-content",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "lcd-time-format",
+      "ok": true,
+      "detail": "00:00.000"
+    },
+    {
+      "name": "fmt-lrc-parse",
+      "ok": true,
+      "detail": "lines=3"
+    },
+    {
+      "name": "fmt-lrc-roundtrip",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fmt-srt-parse",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fmt-vtt-roundtrip",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fmt-yrc-parse",
+      "ok": true,
+      "detail": "words=4"
+    },
+    {
+      "name": "fmt-qrc-parse",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fmt-krc-parse",
+      "ok": true,
+      "detail": "words=4"
+    },
+    {
+      "name": "fmt-ttml-parse",
+      "ok": true,
+      "detail": "lines=2 hasWords=true trans=Hello"
+    },
+    {
+      "name": "fmt-ttml-export",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fmt-a2-export",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fmt-validate",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fmt-shift",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tags-read-sample",
+      "ok": true,
+      "detail": "wav lyrics=0"
+    },
+    {
+      "name": "offline-render",
+      "ok": true,
+      "detail": "len=32000 ch=2"
+    },
+    {
+      "name": "layout-arrange-height",
+      "ok": true,
+      "detail": 540
+    },
+    {
+      "name": "layout-bottom-height",
+      "ok": true,
+      "detail": 292
+    },
+    {
+      "name": "piano-canvas-sized",
+      "ok": true,
+      "detail": "980x217"
+    },
+    {
+      "name": "mixer-strips",
+      "ok": true,
+      "detail": "strips=5"
+    }
+  ],
+  "stats": {
+    "sampleLyrics": [],
+    "layout": {
+      "titlebar": {
+        "w": 1520,
+        "h": 46
+      },
+      "controlbar": {
+        "w": 1520,
+        "h": 58
+      },
+      "sidebar": {
+        "w": 244,
+        "h": 832
+      },
+      "arrange": {
+        "w": 980,
+        "h": 540
+      },
+      "bottom": {
+        "w": 980,
+        "h": 292
+      },
+      "inspector": {
+        "w": 296,
+        "h": 832
+      },
+      "statusbar": {
+        "w": 1520,
+        "h": 24
+      }
+    },
+    "tracks": 4,
+    "clips": 2,
+    "midiClips": 1,
+    "lyrics": 8,
+    "assets": 2,
+    "markers": 4,
+    "nodes": 127,
+    "window": {
+      "w": 1520,
+      "h": 960,
+      "dpr": 1
+    }
+  },
+  "errors": []
+}

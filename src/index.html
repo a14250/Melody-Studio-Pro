@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; img-src 'self' data: blob: file:; media-src 'self' data: blob: file:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:;">
+  <title>Melody Studio Pro</title>
+  <meta name="theme-color" content="#161618">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/shell.css">
+  <link rel="stylesheet" href="css/arrange.css">
+  <link rel="stylesheet" href="css/panels.css">
+  <style>
+    /* 拖拽指示线（timeline.js 动态创建） */
+    .drop-indicator { position: absolute; pointer-events: none; z-index: 6; border-left: 1.5px dashed var(--accent); border-right: 1.5px dashed var(--accent); border-radius: 4px; display: none; }
+    .tb-doc .tb-path { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #bottom-panel { transition: height .22s var(--ease-out); }
+    #bottom-panel.resizing, body.resizing-row #bottom-panel { transition: none; }
+    .tf-playhead-btn { display: none; }
+
+    /* 歌词对齐面板（2.2.0） */
+    .align-preview { border-radius: 12px; background: rgba(255,255,255,.035); border: 1px solid var(--line, rgba(255,255,255,.08)); max-height: 196px; overflow: auto; margin-top: 6px; }
+    .align-row { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px solid rgba(255,255,255,.05); font-size: 12px; }
+    .align-row:last-child { border-bottom: 0; }
+    .align-row:hover { background: rgba(255,255,255,.045); }
+    .align-row .ar-t { font-variant-numeric: tabular-nums; color: var(--text-3); width: 134px; flex: none; font-size: 11px; letter-spacing: -.01em; }
+    .align-row .ar-x { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-1); }
+    .align-badge { font-size: 10px; padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,.08); color: var(--text-2); flex: none; }
+    .align-badge.asr { background: rgba(10,132,255,.18); color: #64b5ff; }
+    .align-badge.local { background: rgba(48,209,88,.16); color: #4cd964; }
+    .align-badge.interp { background: rgba(255,159,10,.18); color: #ffb340; }
+    .align-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; justify-content: flex-end; }
+    .align-chip { font-size: 11px; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,.07); color: var(--text-2); }
+    .align-chip.good { background: rgba(48,209,88,.15); color: #4cd964; }
+    .align-chip.warn { background: rgba(255,159,10,.15); color: #ffb340; }
+    .align-list { display: flex; flex-direction: column; gap: 2px; max-height: 200px; overflow: auto; border-radius: 12px; border: 1px solid var(--line, rgba(255,255,255,.08)); background: rgba(255,255,255,.02); padding: 4px; }
+    .align-asset-row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 9px; font-size: 12.5px; }
+    .align-asset-row:hover { background: rgba(255,255,255,.045); }
+    .align-asset-row input { accent-color: var(--accent); }
+    .align-asset-row .ar-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    input[type=range].align-range { width: 150px; accent-color: var(--accent); height: 4px; }
+    .lyric-toolbar { overflow-x: auto; scrollbar-width: none; }
+    .lyric-toolbar::-webkit-scrollbar { display: none; }
+    .lyric-toolbar .btn { padding-left: 8px; padding-right: 8px; }
+    .lyric-toolbar .pt-sep { margin: 0 2px; }
+    #piano-toolbar .hint { max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #mixer .panel-toolbar .hint { max-width: 520px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #inspector .insp-head #insp-title { font-size: 11px; color: var(--text-3); }
+    .tb-appicon svg { display: block; }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ======================= 标题栏 ======================= -->
+  <header id="titlebar">
+    <div class="tb-left" style="display:flex;align-items:center;min-width:0">
+      <div class="traffic-lights">
+        <button class="tl tl-close" id="win-close" title="关闭"></button>
+        <button class="tl tl-min" id="win-min" title="最小化"></button>
+        <button class="tl tl-max" id="win-max" title="最大化 / 还原"></button>
+      </div>
+      <nav class="menubar" id="menubar">
+        <button class="menubar-item" data-menu="file">文件</button>
+        <button class="menubar-item" data-menu="edit">编辑</button>
+        <button class="menubar-item" data-menu="track">轨道</button>
+        <button class="menubar-item" data-menu="effect">效果</button>
+        <button class="menubar-item" data-menu="lyrics">歌词</button>
+        <button class="menubar-item" data-menu="view">视图</button>
+        <button class="menubar-item" data-menu="settings">设置</button>
+      </nav>
+    </div>
+
+    <div class="tb-center">
+      <div class="tb-doc" id="tb-doc">
+        <span class="tb-appicon" data-icon="music" data-icon-size="12"></span>
+        <span class="tb-name" id="tb-name">未命名工程</span>
+        <span class="dirty-dot" title="有未保存的修改"></span>
+        <span class="tb-path" id="tb-path"></span>
+      </div>
+    </div>
+
+    <div class="tb-right">
+      <button class="tb-btn" id="btn-undo" data-icon="undo" data-icon-size="16" title="撤销 (Ctrl/⌘+Z)" disabled></button>
+      <button class="tb-btn" id="btn-redo" data-icon="redo" data-icon-size="16" title="重做 (Ctrl/⌘+Shift+Z)" disabled></button>
+      <span class="tb-sep"></span>
+      <button class="tb-toggle on" id="btn-sidebar" data-icon="sidebar" data-icon-size="15" title="显示 / 隐藏左侧素材栏">素材</button>
+      <button class="tb-toggle on" id="btn-inspector" data-icon="inspector" data-icon-size="15" title="显示 / 隐藏右侧检查器">检查器</button>
+      <button class="tb-toggle" id="btn-stage" data-icon="stage" data-icon-size="15" title="歌词舞台 (F)">舞台</button>
+      <span class="tb-sep"></span>
+      <button class="btn btn-primary btn-sm" id="btn-export" data-icon="export" data-icon-size="14" title="导出 (Ctrl/⌘+Shift+E)">导出</button>
+    </div>
+  </header>
+
+  <!-- ======================= 走带控制条 ======================= -->
+  <div id="controlbar">
+    <div class="cb-left">
+      <button class="cb-tool active" id="tool-select" data-icon="locate" data-icon-size="16" title="选择 / 移动工具"></button>
+      <button class="cb-tool" id="tool-cut" data-icon="scissors" data-icon-size="16" title="在播放头处分割所选片段 (Ctrl+E)"></button>
+      <span class="cb-divider"></span>
+      <button class="cb-chip on" id="btn-snap" data-icon="magnet" data-icon-size="15" title="时间轴吸附 (N)"><span id="snap-label">吸附：1/16 拍</span></button>
+      <button class="cb-chip" id="btn-add-track" data-icon="plus" data-icon-size="15" title="新建音轨 / 导入">新建轨</button>
+    </div>
+
+    <div class="cb-center">
+      <div class="lcd" title="走带显示器">
+        <div class="lcd-main">
+          <div class="lcd-time" id="lcd-time">0:00.0</div>
+          <div class="lcd-sub" id="lcd-bars">1 1 1</div>
+        </div>
+        <div class="lcd-cells">
+          <div class="lcd-cell" id="lcd-tempo" title="点击修改工程速度 BPM"><b id="lcd-bpm">120</b><span class="lcd-k">TEMPO</span></div>
+          <div class="lcd-cell" id="lcd-ts" title="点击修改拍号"><b id="lcd-ts-val">4/4</b><span class="lcd-k">拍号</span></div>
+          <div class="lcd-cell" id="lcd-key" title="点击修改调性"><b id="lcd-key-v">C</b><span class="lcd-k">KEY</span></div>
+        </div>
+      </div>
+
+      <div class="transport" id="transport">
+        <button class="tp-btn" id="tp-start" data-icon="skipStart" data-icon-size="15" title="回到开头 (Home)"></button>
+        <button class="tp-btn" id="tp-rew" data-icon="rewind" data-icon-size="15" title="上一个标记 ([)"></button>
+        <button class="tp-btn tp-play" id="tp-play" data-icon="play" data-icon-size="17" title="播放 / 暂停 (Space)"></button>
+        <button class="tp-btn tp-stop" id="tp-stop" data-icon="stop" data-icon-size="14" title="停止并回到开头 (Enter)"></button>
+        <button class="tp-btn tp-rec" id="tp-rec" data-icon="record" data-icon-size="15" title="录音 (R)"></button>
+        <button class="tp-btn" id="tp-fwd" data-icon="forward" data-icon-size="15" title="下一个标记 (])"></button>
+      </div>
+
+      <div class="cb-switches">
+        <button class="cb-chip toggle" id="btn-cycle" data-icon="cycle" data-icon-size="15" title="循环选区播放 (L)"></button>
+        <button class="cb-chip toggle metro" id="btn-metro" data-icon="metronome" data-icon-size="15" title="节拍器 (K)"></button>
+      </div>
+    </div>
+
+    <div class="cb-right">
+      <span class="master-ic" data-icon="volume" data-icon-size="16" title="主输出音量"></span>
+      <input type="range" class="slider vol-slider" id="master-vol" min="0" max="1" step="0.01" value="0.85" title="主输出音量" style="width:110px">
+      <button class="icon-btn" id="btn-settings" data-icon="settings" data-icon-size="17" title="设置 (Ctrl/⌘+,)"></button>
+    </div>
+  </div>
+
+  <!-- ======================= 三栏工作区 ======================= -->
+  <div id="workspace">
+
+    <!-- 左侧：素材 / 标记 -->
+    <aside id="sidebar">
+      <div class="side-head">
+        <div class="side-title" id="side-title">素材库</div>
+        <div style="display:flex;gap:2px">
+          <button class="icon-btn small" id="side-import" data-icon="plus" data-icon-size="15" title="导入音频文件 (Ctrl+I)"></button>
+          <button class="icon-btn small" id="side-import-midi" data-icon="piano" data-icon-size="15" title="导入 MIDI 文件"></button>
+          <button class="icon-btn small" id="side-add-marker" data-icon="marker" data-icon-size="15" title="在播放头添加标记 (B)"></button>
+        </div>
+      </div>
+      <div class="seg seg-sm block" id="side-tabs" style="margin:0 10px 8px;flex:none">
+        <button data-tab="library" class="active">素材库</button>
+        <button data-tab="markers">标记</button>
+      </div>
+      <div class="side-search">
+        <span class="ic" data-icon="search" data-icon-size="13"></span>
+        <input class="input sm" id="side-search-input" placeholder="搜索素材…" spellcheck="false">
+      </div>
+      <div class="side-body" id="side-body"></div>
+      <div class="side-foot">
+        <span class="hint">共 <b id="side-count">0</b> 个素材 · 双击试听 · 拖到时间轴</span>
+      </div>
+    </aside>
+
+    <!-- 中央：编排区 + 底部面板 -->
+    <main id="center">
+      <section id="arrange">
+        <div id="arrange-bar">
+          <div class="ab-left">
+            <div class="seg seg-sm" role="group" aria-label="波形视图">
+              <button id="view-wave" class="active" data-icon="wave" data-icon-size="13">波形</button>
+              <button id="view-spectrum" data-icon="spectrum" data-icon-size="13">频谱</button>
+            </div>
+            <span class="cb-divider"></span>
+            <span class="ab-label">缩放</span>
+            <div class="zoom-wrap">
+              <button class="icon-btn small" id="btn-zoom-out" data-icon="zoomOut" data-icon-size="15" title="缩小 (Ctrl+-)"></button>
+              <input type="range" class="slider" id="zoom-slider" min="0" max="1000" value="300" title="时间轴缩放（Ctrl+滚轮）">
+              <button class="icon-btn small" id="btn-zoom-in" data-icon="zoomIn" data-icon-size="15" title="放大 (Ctrl+=)"></button>
+              <button class="icon-btn small" id="btn-zoom-fit" data-icon="fit" data-icon-size="15" title="适应全曲 (Ctrl+0)"></button>
+              <span class="zoom-val" id="zoom-val">46 px/s</span>
+            </div>
+          </div>
+          <div class="ab-right">
+            <button class="btn btn-sm" id="btn-add-marker" data-icon="marker" data-icon-size="14" title="在播放头添加标记 (B)">标记</button>
+            <button class="btn btn-sm" id="btn-follow" data-icon="locate" data-icon-size="14" title="播放时自动滚动跟随播放头">跟随</button>
+          </div>
+        </div>
+        <div id="arrange-main">
+          <div id="arrange-corner">
+            <span>音轨</span>
+            <div class="ac-tools">
+              <button class="icon-btn small" id="btn-add-track-2" data-icon="plus" data-icon-size="14" title="新建音频轨 (Ctrl+T)"></button>
+            </div>
+          </div>
+          <canvas id="ruler-canvas"></canvas>
+          <div id="track-headers"><div id="track-headers-inner"></div></div>
+          <div id="timeline-viewport"><canvas id="timeline-canvas"></canvas></div>
+          <div id="hscroll"><div id="hscroll-inner"></div></div>
+        </div>
+      </section>
+
+      <section id="bottom-panel">
+        <div id="bottom-resizer" title="拖动调整面板高度"></div>
+        <div id="bottom-tabs">
+          <div class="bt-left">
+            <div class="seg seg-sm" role="tablist">
+              <button data-tab="lyrics" class="active" data-icon="lyrics" data-icon-size="13">歌词</button>
+              <button data-tab="piano" data-icon="piano" data-icon-size="13">钢琴卷帘</button>
+              <button data-tab="mixer" data-icon="mixer" data-icon-size="13">混音台</button>
+            </div>
+            <div class="bt-crumb"></div>
+          </div>
+          <div class="bt-right">
+            <button class="icon-btn small" id="btn-bottom-collapse" data-icon="chevronDown" data-icon-size="15" title="折叠 / 展开底部面板 (Ctrl+B)"></button>
+          </div>
+        </div>
+        <div class="bottom-body" id="bottom-body">
+
+          <!-- 歌词编辑器 -->
+          <div id="lyric-editor" class="panel-page">
+            <div class="panel-toolbar lyric-toolbar">
+              <button class="btn btn-sm" id="ly-import" data-icon="import" data-icon-size="14">导入</button>
+              <button class="btn btn-sm" id="ly-read-embed" data-icon="tag" data-icon-size="14" title="读取音频文件内嵌的 USLT / SYLT / LRC / Vorbis / ©lyr / TTML / YRC / QRC… 歌词">读取内嵌</button>
+              <button class="btn btn-sm btn-primary" id="ly-asr" data-icon="magic" data-icon-size="14" title="本地离线语音识别（Whisper.cpp），把音频人声转成带时间轴的歌词">语音识别</button>
+              <button class="btn btn-sm" id="ly-align" data-icon="wave" data-icon-size="14" title="歌词对齐：模型识别时间轴，以内嵌歌词文本为权威与时间权重融合，人声起音/能量对齐；支持批量">歌词对齐</button>
+              <span class="pt-sep"></span>
+              <button class="btn btn-sm" id="ly-add" data-icon="plus" data-icon-size="14" title="在播放头处添加一行歌词">添加</button>
+              <button class="btn btn-sm" id="ly-tap" data-icon="tap" data-icon-size="14" title="打轴模式：播放时按 T / 空格逐行打时间点 (T)">打轴</button>
+              <button class="btn btn-sm" id="ly-shift" data-icon="offset" data-icon-size="14" title="整体前移 / 后移全部歌词时间戳，解决识别歌词整体快慢错位">偏移</button>
+              <button class="btn btn-sm" id="ly-words" data-icon="sparkles" data-icon-size="14" title="没有逐字时间的行按字数自动均分（逐字歌词 / YRC / QRC / TTML）">逐字</button>
+              <span class="pt-sep"></span>
+              <button class="btn btn-sm" id="ly-validate" data-icon="check" data-icon-size="14" title="检测时间戳冲突、重叠、倒序">校验 <span class="badge" id="ly-issue-count" style="display:none">0</span></button>
+              <button class="btn btn-sm" id="ly-writeback" data-icon="save" data-icon-size="14" title="把当前歌词与歌曲信息写回音频文件的内嵌标签（USLT / SYLT / TXXX / Vorbis / ©lyr）">写回</button>
+              <button class="btn btn-sm" id="ly-export" data-icon="export" data-icon-size="14" title="导出 LRC / A2 / SRT / VTT / TTML / YRC / QRC / TXT">导出</button>
+              <button class="btn btn-sm" id="ly-style" data-icon="palette" data-icon-size="14" title="调整歌词舞台的字体、大小、颜色">样式</button>
+              <button class="btn btn-sm" id="ly-stage" data-icon="stage" data-icon-size="14" title="全屏歌词舞台（Apple Music 风格），实时同步高亮 (F)">舞台</button>
+              <button class="icon-btn" id="ly-more" data-icon="dots" data-icon-size="16" title="更多歌词操作"></button>
+              <span class="grow"></span>
+              <span class="cb-chip" id="ly-source" title="歌词来源"><span class="dot" style="width:6px;height:6px;border-radius:50%;background:var(--accent);display:inline-block"></span><span id="ly-source-label">手动录入</span></span>
+            </div>
+            <div class="lyric-body">
+              <div class="lyric-table-head">
+                <span>#</span><span>开始时间</span><span>结束时间</span><span>歌词（主）</span><span>翻译 / 副歌词</span><span>操作</span>
+              </div>
+              <div class="lyric-rows" id="lyric-rows"></div>
+              <div class="lyric-empty hidden" id="lyric-empty"></div>
+            </div>
+          </div>
+
+          <!-- 钢琴卷帘 -->
+          <div id="piano-roll" class="panel-page hidden">
+            <div class="panel-toolbar" id="piano-toolbar">
+              <span class="pt-label">片段</span>
+              <select class="select sm" id="pr-clip" style="min-width:150px;max-width:220px"></select>
+              <span class="pt-label">音色</span>
+              <select class="select sm" id="pr-inst">
+                <option value="piano">大钢琴</option>
+                <option value="epiano">电钢琴</option>
+                <option value="sine">正弦波</option>
+                <option value="triangle">三角波</option>
+                <option value="square">方波</option>
+                <option value="sawtooth">锯齿波</option>
+                <option value="bass">贝斯</option>
+                <option value="pad">合成铺底</option>
+                <option value="organ">风琴</option>
+                <option value="flute">长笛</option>
+              </select>
+              <span class="pt-label">网格</span>
+              <select class="select sm" id="pr-quant">
+                <option value="1">1/4 拍</option>
+                <option value="0.5">1/8 拍</option>
+                <option value="0.25" selected>1/16 拍</option>
+                <option value="0.125">1/32 拍</option>
+                <option value="0">不吸附</option>
+              </select>
+              <span class="pt-sep"></span>
+              <button class="btn btn-sm active" id="pr-tool-draw" data-icon="pencil" data-icon-size="14" title="绘制工具：点击空白添加音符">绘制</button>
+              <button class="btn btn-sm" id="pr-tool-select" data-icon="window" data-icon-size="14" title="选择工具：框选音符">选择</button>
+              <button class="btn btn-sm" id="pr-delete" data-icon="trash" data-icon-size="14" title="删除选中音符 (Del)">删除</button>
+              <button class="btn btn-sm" id="pr-quantize" data-icon="grid" data-icon-size="14" title="把选中音符吸附到当前网格">量化</button>
+              <span class="pt-sep"></span>
+              <button class="btn btn-sm" id="pr-new" data-icon="plus" data-icon-size="14" title="在播放头处新建 4 小节 MIDI 片段">新建 MIDI 片段</button>
+              <span class="grow"></span>
+              <span class="hint" id="piano-hint"></span>
+            </div>
+            <div class="piano-wrap" id="piano-wrap">
+              <canvas id="piano-canvas"></canvas>
+            </div>
+          </div>
+
+          <!-- 混音台 -->
+          <div id="mixer" class="panel-page hidden">
+            <div class="panel-toolbar">
+              <button class="btn btn-sm" id="mixer-add-group" data-icon="group" data-icon-size="14" title="新建音轨分组，统一控制一组音轨">新建分组</button>
+              <button class="btn btn-sm" id="mixer-reset" data-icon="refresh" data-icon-size="14" title="所有音轨与分组恢复默认音量 / 声像 / 静音 / 独奏">重置混音</button>
+              <span class="grow"></span>
+              <span class="hint">拖动推子调音量 · 双击推子归零 · 在音轨头上右键可加入分组</span>
+            </div>
+            <div class="mixer-wrap" id="mixer-wrap"></div>
+          </div>
+
+        </div>
+      </section>
+    </main>
+
+    <!-- 右侧：检查器 -->
+    <aside id="inspector">
+      <div class="insp-head">
+        <div class="seg seg-sm" id="insp-tabs">
+          <button data-tab="track" class="active">音轨</button>
+          <button data-tab="clip">片段</button>
+          <button data-tab="project">工程</button>
+        </div>
+        <span class="hint" id="insp-title"></span>
+      </div>
+      <div class="insp-body" id="insp-body"></div>
+    </aside>
+  </div>
+
+  <!-- ======================= 状态栏 ======================= -->
+  <footer id="statusbar">
+    <div class="sb-left" id="sb-left"></div>
+    <div class="sb-right" id="sb-right"></div>
+  </footer>
+</div>
+
+<!-- 歌词舞台根节点（由 lyrics/stage.js 动态创建 .stage） -->
+<div id="stage-root"></div>
+<!-- 模态 Sheet 层 -->
+<div id="overlay-root" class="hidden"></div>
+<!-- Toast -->
+<div id="toast-wrap"></div>
+
+<!-- 脚本（经典脚本，按依赖顺序加载） -->
+<script src="js/core/util.js"></script>
+<script src="js/core/state.js"></script>
+<script src="js/lyrics/formats.js"></script>
+<script src="js/lyrics/align.js"></script>
+<script src="js/audio/wav.js"></script>
+<script src="js/audio/midi.js"></script>
+<script src="js/audio/engine.js"></script>
+<script src="js/arrange/timeline.js"></script>
+<script src="js/arrange/piano.js"></script>
+<script src="js/arrange/mixer.js"></script>
+<script src="js/lyrics/editor.js"></script>
+<script src="js/lyrics/stage.js"></script>
+<script src="js/shell/sidebar.js"></script>
+<script src="js/shell/inspector.js"></script>
+<script src="js/shell/sheets.js"></script>
+<script src="js/app/project.js"></script>
+<script src="js/app/exporter.js"></script>
+<script src="js/app/menus.js"></script>
+<script src="js/app/shortcuts.js"></script>
+<script src="js/app/app.js"></script>
+<script src="js/app/api.js"></script>
+</body>
+</html>

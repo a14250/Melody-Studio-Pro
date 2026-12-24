@@ -1,0 +1,756 @@
+{
+  "format": "melody-studio-pro-project",
+  "version": 2,
+  "name": "晚风写信（示例工程）",
+  "bpm": 120,
+  "timeSignature": {
+    "num": 4,
+    "den": 4
+  },
+  "key": "C",
+  "meta": {
+    "title": "晚风写信",
+    "artist": "林夏",
+    "album": "Melody Studio Pro Demo",
+    "year": "2026",
+    "genre": "流行 / 民谣",
+    "composer": "Melody Studio",
+    "track": "1",
+    "comment": "示例工程：多轨编排 + 双语/逐字歌词 + MIDI 钢琴卷帘。音频可在【读取内嵌歌词】中查看多格式标签示例。",
+    "cover": null
+  },
+  "lyrics": [
+    {
+      "id": "ly1",
+      "start": 0.4,
+      "end": 3.6,
+      "text": "晚风把心事吹成歌",
+      "trans": "The evening breeze turns my thoughts into a song",
+      "words": [],
+      "bg": ""
+    },
+    {
+      "id": "ly2",
+      "start": 4,
+      "end": 7.6,
+      "text": "街灯一盏一盏亮起来",
+      "trans": "Street lamps light up one by one",
+      "words": [],
+      "bg": ""
+    },
+    {
+      "id": "ly3",
+      "start": 8,
+      "end": 11.6,
+      "text": "我把没说完的话",
+      "trans": "All the words I never finished saying",
+      "words": [],
+      "bg": ""
+    },
+    {
+      "id": "ly4",
+      "start": 12,
+      "end": 15.4,
+      "text": "都写进这封信里",
+      "trans": "I wrote them all into this letter",
+      "words": [],
+      "bg": ""
+    },
+    {
+      "id": "ly5",
+      "start": 16,
+      "end": 19.6,
+      "text": "你说春天会回来",
+      "trans": "You said spring would come back",
+      "words": [
+        {
+          "t": 0,
+          "d": 0.473,
+          "text": "你"
+        },
+        {
+          "t": 0.514,
+          "d": 0.473,
+          "text": "说"
+        },
+        {
+          "t": 1.029,
+          "d": 0.473,
+          "text": "春"
+        },
+        {
+          "t": 1.543,
+          "d": 0.473,
+          "text": "天"
+        },
+        {
+          "t": 2.057,
+          "d": 0.473,
+          "text": "会"
+        },
+        {
+          "t": 2.571,
+          "d": 0.473,
+          "text": "回"
+        },
+        {
+          "t": 3.086,
+          "d": 0.473,
+          "text": "来"
+        }
+      ],
+      "bg": ""
+    },
+    {
+      "id": "ly6",
+      "start": 20,
+      "end": 23.4,
+      "text": "我就等到花都开了",
+      "trans": "So I waited till every flower bloomed",
+      "words": [
+        {
+          "t": 0,
+          "d": 0.391,
+          "text": "我"
+        },
+        {
+          "t": 0.425,
+          "d": 0.391,
+          "text": "就"
+        },
+        {
+          "t": 0.85,
+          "d": 0.391,
+          "text": "等"
+        },
+        {
+          "t": 1.275,
+          "d": 0.391,
+          "text": "到"
+        },
+        {
+          "t": 1.7,
+          "d": 0.391,
+          "text": "花"
+        },
+        {
+          "t": 2.125,
+          "d": 0.391,
+          "text": "都"
+        },
+        {
+          "t": 2.55,
+          "d": 0.391,
+          "text": "开"
+        },
+        {
+          "t": 2.975,
+          "d": 0.391,
+          "text": "了"
+        }
+      ],
+      "bg": ""
+    },
+    {
+      "id": "ly7",
+      "start": 24,
+      "end": 27.4,
+      "text": "如果旋律还记得",
+      "trans": "If the melody still remembers",
+      "words": [
+        {
+          "t": 0,
+          "d": 0.447,
+          "text": "如"
+        },
+        {
+          "t": 0.486,
+          "d": 0.447,
+          "text": "果"
+        },
+        {
+          "t": 0.971,
+          "d": 0.447,
+          "text": "旋"
+        },
+        {
+          "t": 1.457,
+          "d": 0.447,
+          "text": "律"
+        },
+        {
+          "t": 1.943,
+          "d": 0.447,
+          "text": "还"
+        },
+        {
+          "t": 2.429,
+          "d": 0.447,
+          "text": "记"
+        },
+        {
+          "t": 2.914,
+          "d": 0.447,
+          "text": "得"
+        }
+      ],
+      "bg": ""
+    },
+    {
+      "id": "ly8",
+      "start": 28,
+      "end": 31.6,
+      "text": "请替我说一声 晚安",
+      "trans": "Please say goodnight for me",
+      "words": [
+        {
+          "t": 0,
+          "d": 0.368,
+          "text": "请"
+        },
+        {
+          "t": 0.4,
+          "d": 0.368,
+          "text": "替"
+        },
+        {
+          "t": 0.8,
+          "d": 0.368,
+          "text": "我"
+        },
+        {
+          "t": 1.2,
+          "d": 0.368,
+          "text": "说"
+        },
+        {
+          "t": 1.6,
+          "d": 0.368,
+          "text": "一"
+        },
+        {
+          "t": 2,
+          "d": 0.368,
+          "text": "声"
+        },
+        {
+          "t": 2.4,
+          "d": 0.368,
+          "text": " "
+        },
+        {
+          "t": 2.8,
+          "d": 0.368,
+          "text": "晚"
+        },
+        {
+          "t": 3.2,
+          "d": 0.368,
+          "text": "安"
+        }
+      ],
+      "bg": ""
+    }
+  ],
+  "lyricMeta": {
+    "source": "manual",
+    "format": "lrc",
+    "origin": "示例工程内置"
+  },
+  "lyricStyle": {
+    "fontFamily": "PingFang SC",
+    "fontSize": 30,
+    "weight": 700,
+    "color": "#ffffff",
+    "dim": 0.34,
+    "highlight": "#ffffff",
+    "accent": "#fa2d48",
+    "background": "#0a0a0d",
+    "align": "center",
+    "showTranslation": true,
+    "karaoke": true,
+    "blurCover": true,
+    "lineGap": 1.55
+  },
+  "markers": [
+    {
+      "id": "mk1",
+      "time": 0,
+      "name": "前奏",
+      "color": "#ff9f0a"
+    },
+    {
+      "id": "mk2",
+      "time": 8,
+      "name": "主歌",
+      "color": "#30d158"
+    },
+    {
+      "id": "mk3",
+      "time": 16,
+      "name": "副歌",
+      "color": "#ff2d55"
+    },
+    {
+      "id": "mk4",
+      "time": 28,
+      "name": "尾声",
+      "color": "#8e8e93"
+    }
+  ],
+  "loop": {
+    "enabled": true,
+    "start": 16,
+    "end": 24
+  },
+  "groups": [
+    {
+      "id": "gr1",
+      "name": "伴奏组",
+      "volume": 1,
+      "muted": false,
+      "solo": false,
+      "color": "#30d158"
+    }
+  ],
+  "tracks": [
+    {
+      "id": "tr-ly",
+      "name": "歌词轨",
+      "type": "lyrics",
+      "color": "#bf5af2",
+      "muted": false,
+      "solo": false,
+      "locked": false,
+      "armed": false,
+      "volume": 1,
+      "pan": 0,
+      "height": 58,
+      "groupId": null
+    },
+    {
+      "id": "tr1",
+      "name": "伴奏 · 钢琴",
+      "type": "audio",
+      "color": "#0a84ff",
+      "muted": false,
+      "solo": false,
+      "locked": false,
+      "armed": false,
+      "volume": 1,
+      "pan": 0,
+      "height": 88,
+      "groupId": "gr1"
+    },
+    {
+      "id": "tr2",
+      "name": "鼓组",
+      "type": "audio",
+      "color": "#ff9f0a",
+      "muted": false,
+      "solo": false,
+      "locked": false,
+      "armed": false,
+      "volume": 0.85,
+      "pan": 0,
+      "height": 88,
+      "groupId": "gr1"
+    },
+    {
+      "id": "tr3",
+      "name": "钢琴旋律 (MIDI)",
+      "type": "midi",
+      "color": "#30d158",
+      "muted": false,
+      "solo": false,
+      "locked": false,
+      "armed": false,
+      "volume": 0.8,
+      "pan": -0.1,
+      "height": 88,
+      "groupId": null,
+      "instrument": "piano"
+    }
+  ],
+  "clips": [
+    {
+      "id": "c1",
+      "trackId": "tr1",
+      "assetId": "a1",
+      "name": "示例伴奏",
+      "start": 0,
+      "duration": 32,
+      "inPoint": 0,
+      "rate": 1,
+      "gain": 1,
+      "fadeIn": 0.5,
+      "fadeOut": 1.2,
+      "reverse": false,
+      "envelope": [
+        {
+          "t": 0,
+          "v": 1
+        },
+        {
+          "t": 8,
+          "v": 0.9
+        },
+        {
+          "t": 16,
+          "v": 1
+        },
+        {
+          "t": 24,
+          "v": 1
+        },
+        {
+          "t": 32,
+          "v": 0.9
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "trackId": "tr2",
+      "assetId": "a2",
+      "name": "示例鼓组",
+      "start": 2,
+      "duration": 30,
+      "inPoint": 0,
+      "rate": 1,
+      "gain": 1,
+      "fadeIn": 0.3,
+      "fadeOut": 0.8,
+      "reverse": false,
+      "envelope": null
+    }
+  ],
+  "midiClips": [
+    {
+      "id": "mc1",
+      "trackId": "tr3",
+      "name": "钢琴旋律",
+      "start": 0,
+      "duration": 32,
+      "instrument": "piano",
+      "notes": [
+        {
+          "id": "n1",
+          "pitch": 76,
+          "time": 0,
+          "dur": 0.46,
+          "velocity": 104
+        },
+        {
+          "id": "n2",
+          "pitch": 74,
+          "time": 0.5,
+          "dur": 0.23,
+          "velocity": 88
+        },
+        {
+          "id": "n3",
+          "pitch": 72,
+          "time": 0.75,
+          "dur": 0.23,
+          "velocity": 88
+        },
+        {
+          "id": "n4",
+          "pitch": 69,
+          "time": 1,
+          "dur": 0.46,
+          "velocity": 88
+        },
+        {
+          "id": "n5",
+          "pitch": 72,
+          "time": 1.5,
+          "dur": 0.46,
+          "velocity": 104
+        },
+        {
+          "id": "n6",
+          "pitch": 74,
+          "time": 2,
+          "dur": 0.69,
+          "velocity": 88
+        },
+        {
+          "id": "n7",
+          "pitch": 76,
+          "time": 2.75,
+          "dur": 0.23,
+          "velocity": 88
+        },
+        {
+          "id": "n8",
+          "pitch": 79,
+          "time": 3,
+          "dur": 0.46,
+          "velocity": 88
+        },
+        {
+          "id": "n9",
+          "pitch": 76,
+          "time": 3.5,
+          "dur": 0.46,
+          "velocity": 104
+        },
+        {
+          "id": "n10",
+          "pitch": 74,
+          "time": 4,
+          "dur": 0.23,
+          "velocity": 88
+        },
+        {
+          "id": "n11",
+          "pitch": 76,
+          "time": 4.25,
+          "dur": 0.23,
+          "velocity": 88
+        },
+        {
+          "id": "n12",
+          "pitch": 79,
+          "time": 4.5,
+          "dur": 0.46,
+          "velocity": 88
+        },
+        {
+          "id": "n13",
+          "pitch": 76,
+          "time": 5,
+          "dur": 0.23,
+          "velocity": 104
+        },
+        {
+          "id": "n14",
+          "pitch": 74,
+          "time": 5.25,
+          "dur": 0.23,
+          "velocity": 88
+        },
+        {
+          "id": "n15",
+          "pitch": 72,
+          "time": 5.5,
+          "dur": 0.46,
+          "velocity": 88
+        },
+        {
+          "id": "n16",
+          "pitch": 74,
+          "time": 6,
+          "dur": 0.46,
+          "velocity": 88
+        },
+        {
+          "id": "n17",
+          "pitch": 72,
+          "time": 6.5,
+          "dur": 0.23,
+          "velocity": 104
+        },
+        {
+          "id": "n18",
+          "pitch": 69,
+          "time": 6.75,
+          "dur": 0.23,
+          "velocity": 88
+        },
+        {
+          "id": "n19",
+          "pitch": 72,
+          "time": 7,
+          "dur": 0.92,
+          "velocity": 88
+        },
+        {
+          "id": "n20",
+          "pitch": 79,
+          "time": 8,
+          "dur": 0.46,
+          "velocity": 88
+        },
+        {
+          "id": "n21",
+          "pitch": 76,
+          "time": 8.5,
+          "dur": 0.23,
+          "velocity": 104
+        },
+        {
+          "id": "n22",
+          "pitch": 74,
+          "time": 8.75,
+          "dur": 0.23,
+          "velocity": 88
+        },
+        {
+          "id": "n23",
+          "pitch": 72,
+          "time": 9,
+          "dur": 0.46,
+          "velocity": 88
+        },
+        {
+          "id": "n24",
+          "pitch": 74,
+          "time": 9.5,
+          "dur": 0.46,
+          "velocity": 88
+        },
+        {
+          "id": "n25",
+          "pitch": 76,
+          "time": 10,
+          "dur": 0.69,
+          "velocity": 104
+        },
+        {
+          "id": "n26",
+          "pitch": 79,
+          "time": 10.75,
+          "dur": 0.23,
+          "velocity": 88
+        },
+        {
+          "id": "n27",
+          "pitch": 81,
+          "time": 11,
+          "dur": 0.46,
+          "velocity": 88
+        },
+        {
+          "id": "n28",
+          "pitch": 79,
+          "time": 11.5,
+          "dur": 0.46,
+          "velocity": 88
+        },
+        {
+          "id": "n29",
+          "pitch": 76,
+          "time": 12,
+          "dur": 0.23,
+          "velocity": 104
+        },
+        {
+          "id": "n30",
+          "pitch": 79,
+          "time": 12.25,
+          "dur": 0.23,
+          "velocity": 88
+        },
+        {
+          "id": "n31",
+          "pitch": 81,
+          "time": 12.5,
+          "dur": 0.46,
+          "velocity": 88
+        },
+        {
+          "id": "n32",
+          "pitch": 79,
+          "time": 13,
+          "dur": 0.23,
+          "velocity": 88
+        },
+        {
+          "id": "n33",
+          "pitch": 76,
+          "time": 13.25,
+          "dur": 0.23,
+          "velocity": 104
+        },
+        {
+          "id": "n34",
+          "pitch": 74,
+          "time": 13.5,
+          "dur": 0.46,
+          "velocity": 88
+        },
+        {
+          "id": "n35",
+          "pitch": 72,
+          "time": 14,
+          "dur": 0.46,
+          "velocity": 88
+        },
+        {
+          "id": "n36",
+          "pitch": 74,
+          "time": 14.5,
+          "dur": 0.23,
+          "velocity": 88
+        },
+        {
+          "id": "n37",
+          "pitch": 76,
+          "time": 14.75,
+          "dur": 0.23,
+          "velocity": 104
+        },
+        {
+          "id": "n38",
+          "pitch": 72,
+          "time": 15,
+          "dur": 0.92,
+          "velocity": 88
+        },
+        {
+          "id": "n39",
+          "pitch": 72,
+          "time": 16,
+          "dur": 0.46,
+          "velocity": 88
+        },
+        {
+          "id": "n40",
+          "pitch": 69,
+          "time": 16.5,
+          "dur": 0.46,
+          "velocity": 88
+        },
+        {
+          "id": "n41",
+          "pitch": 72,
+          "time": 17,
+          "dur": 0.92,
+          "velocity": 104
+        }
+      ]
+    }
+  ],
+  "masterVolume": 0.85,
+  "createdAt": "2026-12-23T00:00:00.000Z",
+  "savedAt": "2026-12-22T18:42:56.229Z",
+  "assets": [
+    {
+      "id": "a1",
+      "name": "示例伴奏.wav",
+      "path": "示例伴奏.wav",
+      "relPath": "示例伴奏.wav",
+      "duration": 32,
+      "ext": "wav",
+      "size": 5644844,
+      "sampleRate": 44100,
+      "channels": 2,
+      "generated": false
+    },
+    {
+      "id": "a2",
+      "name": "示例鼓组.wav",
+      "path": "示例鼓组.wav",
+      "relPath": "示例鼓组.wav",
+      "duration": 32,
+      "ext": "wav",
+      "size": 5644844,
+      "sampleRate": 44100,
+      "channels": 2,
+      "generated": false
+    }
+  ]
+}
