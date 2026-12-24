@@ -13,7 +13,7 @@
 
 > 本仓库仅提交源码、文档与脚本（约 2 MB 文本）；`resources/` 下的模型、ffmpeg、whisper 与 SPW 推理程序体积约 900 MB，因 GitHub 仓库大小限制不纳入 Git，已随上述安装包 / 免安装版分发。源码运行所需依赖与放置方式见下方「运行」与 `resources/README.txt`。
 
-![主界面（深色）](https://aka.doubaocdn.com/s/2wfA3L2P7Z)
+![主界面（深色）](docs/screenshots/main-dark.png)
 
 ## ✨ 核心亮点
 
@@ -41,9 +41,9 @@
 | **应用接口（API）** | 本地 HTTP/JSON API（`127.0.0.1:17320`，默认开启，仅本机可访问，可选 Token）：**100 个接口命令**覆盖全部功能；提供 `tools/msp-cli.js` 命令行与 `docs/API.md` 调用说明（含 curl / PowerShell / CLI 示例与全部命令参数）；界面「设置 → 应用接口」可查看状态/复制示例/改端口与开关 |
 | **体验** | 深色 / 浅色 / 跟随系统；Apple Design 风格视觉（SF / PingFang 字体、毛玻璃材质、弹簧动画、`prefers-reduced-motion`）；7 大菜单（文件/编辑/轨道/效果/歌词/视图/设置）+ 命令面板（Ctrl/⌘+K）；40 项可自定义快捷键；完整撤销/重做 |
 
-![主界面（浅色）](https://aka.doubaocdn.com/s/3nvwh3ZrVu)
+![主界面（浅色）](docs/screenshots/main-light.png)
 
-![歌词舞台](https://aka.doubaocdn.com/s/UfbOeUYYkI)
+![歌词舞台](docs/screenshots/lyrics-stage.png)
 
 ## 🎤 支持的内嵌歌词格式
 
