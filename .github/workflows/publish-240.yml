@@ -1,0 +1,26 @@
+name: publish-240
+on:
+  push:
+    paths:
+      - .github/workflows/publish-240.yml
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply Melody Studio Pro 2.4.0 bundle
+        run: |
+          set -e
+          curl -fsSL --retry 3 -o /tmp/patch.tgz https://aka.doubaocdn.com/s/sw67uFVT1X
+          mkdir -p /tmp/unpack && tar -xzf /tmp/patch.tgz -C /tmp/unpack
+          cp -a /tmp/unpack/. .
+          rm -f .github/workflows/publish-240.yml
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m 'feat: Melody Studio Pro 2.4.0 — Liquid Glass 液态玻璃界面'
+          git push
