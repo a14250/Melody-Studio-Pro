@@ -1,8 +1,8 @@
 {
   "name": "melody-studio-pro",
   "productName": "Melody Studio Pro",
-  "version": "2.3.2",
-  "description": "Melody Studio Pro — 轻量化本地 DAW：多轨编排 · 多格式歌词引擎（ID3 USLT/SYLT/TXXX · Vorbis · MP4 ©lyr · APEv2 · LRC/A2/SRT/VTT/TTML/YRC/QRC/KRC）· 本地语音转歌词",
+  "version": "2.4.0",
+  "description": "Melody Studio Pro — 轻量化本地 DAW（Liquid Glass 液态玻璃界面 · 多轨编排 · 多格式歌词引擎 · 本地语音转歌词 · SPW 全自动打轴）",
   "author": "Melody Studio Team",
   "license": "MIT",
   "main": "electron/main.js",

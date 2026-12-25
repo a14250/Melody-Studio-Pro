@@ -297,7 +297,29 @@
     });
   };
 
-  /* ---------------------------- Toast（Apple 风格胶囊 HUD） ---------------------------- */
+  /* ---------------------------- Liquid Glass 真折射增强 ---------------------------- */
+  let glassRaf = 0;
+  MS.queueGlassRefresh = function () {
+    if (glassRaf) return;
+    glassRaf = requestAnimationFrame(() => {
+      glassRaf = 0;
+      try { window.LiquidGlassRefraction && window.LiquidGlassRefraction.refresh(); } catch (e) { /* 折射仅作增强，失败不影响功能 */ }
+    });
+  };
+  /** 给动态创建的浮层（菜单 / Sheet / Toast / 打轴条）挂上 data-refract，由 refraction.js 生成位移贴图 */
+  MS.enhanceGlass = function (el, { refract = '0.8', bezel = '', blur = '', dispersion = '' } = {}) {
+    if (!el) return el;
+    if (refract !== false) {
+      el.setAttribute('data-refract', String(refract));
+      if (bezel !== '') el.setAttribute('data-refract-bezel', String(bezel));
+      if (blur !== '') el.setAttribute('data-refract-blur', String(blur));
+      if (dispersion !== '') el.setAttribute('data-refract-dispersion', String(dispersion));
+      MS.queueGlassRefresh();
+    }
+    return el;
+  };
+
+  /* ---------------------------- Toast（Liquid Glass 胶囊 HUD） ---------------------------- */
   MS.toast = function (msg, type = 'info', ms = 3000) {
     const wrap = U.$('#toast-wrap');
     if (!wrap) return;
@@ -308,12 +330,13 @@
       U.el('span', { class: 'toast-msg', text: msg })
     ]);
     wrap.appendChild(t);
+    MS.enhanceGlass(t, { refract: '0.9', bezel: '14', blur: '16', dispersion: '0.05' });
     // 触发进入动画
     requestAnimationFrame(() => t.classList.add('show'));
     setTimeout(() => {
       t.classList.remove('show');
       t.classList.add('hide');
-      setTimeout(() => t.remove(), 320);
+      setTimeout(() => { t.remove(); MS.queueGlassRefresh(); }, 320);
     }, ms);
   };
 
@@ -350,9 +373,12 @@
       }
       card.appendChild(footEl);
     }
+    card.classList.add('msp-sheet-glass');
     layer.append(backdrop, card);
     root.appendChild(layer);
     root.classList.remove('hidden');
+    MS.enhanceGlass(card, { refract: '0.55', bezel: '18', blur: '20', dispersion: '0.03' });
+    MS.queueGlassRefresh();
 
     let closed = false;
     function close() {
@@ -363,6 +389,7 @@
       setTimeout(() => {
         layer.remove();
         if (!root.children.length) root.classList.add('hidden');
+        MS.queueGlassRefresh();
         onClose && onClose();
       }, 190);
     }
@@ -443,6 +470,7 @@
             sub.classList.add('menu-sub');
             row.classList.add('sub-open');
             menu.appendChild(sub);
+            MS.enhanceGlass(sub, { refract: '0.7', bezel: '10', blur: '18', dispersion: '0.03' });
             const rr = row.getBoundingClientRect();
             const mr = menu.getBoundingClientRect();
             sub.style.left = mr.width - 4 + 'px';
@@ -495,9 +523,10 @@
     menu.classList.add('menu-floating');
     layer.appendChild(menu);
     document.body.appendChild(layer);
+    MS.enhanceGlass(menu, { refract: '0.85', bezel: '12', blur: '20', dispersion: '0.05' });
     layer.addEventListener('mousedown', (e) => { if (e.target === layer) hide(); });
     placeFloating(menu, x, y);
-    function hide() { layer.remove(); if (floating === layer) floating = null; }
+    function hide() { layer.remove(); if (floating === layer) floating = null; MS.queueGlassRefresh(); }
     floating = layer;
     window.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { hide(); window.removeEventListener('keydown', esc); } });
     window.addEventListener('blur', hide, { once: true });
@@ -516,6 +545,7 @@
     if (opts.className) menu.classList.add(opts.className);
     layer.appendChild(menu);
     document.body.appendChild(layer);
+    MS.enhanceGlass(menu, { refract: '0.85', bezel: '12', blur: '20', dispersion: '0.05' });
     const r = anchor.getBoundingClientRect();
     if (opts.align === 'center') {
       menu.style.left = Math.round(r.left + r.width / 2 - 100) + 'px';
@@ -542,7 +572,7 @@
         btn._menuHover = () => { if (btn !== anchor && btn._openMenu) { hide(); btn._openMenu(); } };
       });
     }
-    function hide() { layer.remove(); if (floating === layer) floating = null; if (opts.onClose) opts.onClose(); }
+    function hide() { layer.remove(); if (floating === layer) floating = null; MS.queueGlassRefresh(); if (opts.onClose) opts.onClose(); }
     floating = layer;
     window.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { hide(); window.removeEventListener('keydown', esc); } });
     window.addEventListener('blur', hide, { once: true });

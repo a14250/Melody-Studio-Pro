@@ -662,7 +662,7 @@
         for (const k of Object.keys(navBtns)) navBtns[k].classList.toggle('active', k === cur);
         pane.innerHTML = '';
         if (cur === 'appearance') {
-          pane.innerHTML = `<h3>外观</h3><div class="sp-desc">Apple 风格设计 · 深色 / 浅色双主题 · 强调色会应用到按钮、选区与控件。</div>`;
+          pane.innerHTML = `<h3>外观</h3><div class="sp-desc">Liquid Glass 液态玻璃设计 · 玻璃只用于工具条与浮层，内容层保持实色 · 深色 / 浅色双主题。</div>`;
           pane.appendChild(group([
             srow('外观模式', '深色、浅色，或跟随系统', segEl([{ label: '深色', value: 'dark' }, { label: '浅色', value: 'light' }, { label: '跟随系统', value: 'auto' }], st.theme, (v) => { st.theme = v; S.saveSettings(); MS.app.applyTheme(); }), true),
             srow('强调色', '按钮、选区、开关与焦点高亮', (() => {
@@ -674,6 +674,10 @@
               }
               return row;
             })())
+          ]));
+          pane.appendChild(group([
+            srow('减少透明度', '关闭玻璃模糊与折射，浮层改用不透明实色底（也可在系统中开启「减少透明度」）', switchEl(!!st.reduceTransparency, (v) => { st.reduceTransparency = v; S.saveSettings(); MS.app.applyTheme(); MS.queueGlassRefresh && MS.queueGlassRefresh(); })),
+            srow('减少动态效果', '收紧弹簧与面板过渡，保留淡入淡出（也可在系统中开启「减少动态效果」）', switchEl(!!st.reduceMotion, (v) => { st.reduceMotion = v; S.saveSettings(); MS.app.applyTheme(); }))
           ]));
           pane.appendChild(group([
             srow('自动保存快照', '每隔一段时间把工程快照写入本机（崩溃 / 误操作后可在「文件 → 恢复快照」找回）', selectEl([{ value: 30, label: '每 30 秒' }, { value: 60, label: '每 1 分钟' }, { value: 120, label: '每 2 分钟' }, { value: 300, label: '每 5 分钟' }, { value: 0, label: '关闭' }], st.autosaveSec, (v) => { st.autosaveSec = parseInt(v, 10); S.saveSettings(); }), true)

@@ -1,7 +1,7 @@
 {
   "ok": true,
-  "version": "2.0.0",
-  "when": "2026-12-22T18:49:23.118Z",
+  "version": "2.4.0",
+  "when": "2026-12-25T13:52:37.924Z",
   "checks": [
     {
       "name": "app-ready",
@@ -181,7 +181,7 @@
     {
       "name": "layout-arrange-height",
       "ok": true,
-      "detail": 540
+      "detail": 520
     },
     {
       "name": "layout-bottom-height",
@@ -191,7 +191,7 @@
     {
       "name": "piano-canvas-sized",
       "ok": true,
-      "detail": "980x217"
+      "detail": "962x210"
     },
     {
       "name": "mixer-strips",
@@ -207,24 +207,24 @@
         "h": 46
       },
       "controlbar": {
-        "w": 1520,
-        "h": 58
+        "w": 1500,
+        "h": 56
       },
       "sidebar": {
         "w": 244,
-        "h": 832
+        "h": 820
       },
       "arrange": {
         "w": 980,
-        "h": 540
+        "h": 520
       },
       "bottom": {
-        "w": 980,
+        "w": 964,
         "h": 292
       },
       "inspector": {
         "w": 296,
-        "h": 832
+        "h": 820
       },
       "statusbar": {
         "w": 1520,
@@ -237,7 +237,7 @@
     "lyrics": 8,
     "assets": 2,
     "markers": 4,
-    "nodes": 127,
+    "nodes": 134,
     "window": {
       "w": 1520,
       "h": 960,

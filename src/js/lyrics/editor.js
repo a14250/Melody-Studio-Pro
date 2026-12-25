@@ -632,18 +632,23 @@
       this.hideTapBanner();
       const page = this.els.page; if (!page) return;
       const el = U.el('div', { class: 'tap-banner' });
+      el.setAttribute('data-refract', '0.9');
+      el.setAttribute('data-refract-bezel', '18');
+      el.setAttribute('data-refract-blur', '16');
+      el.setAttribute('data-refract-dispersion', '0.05');
       el.innerHTML = `
         <div class="tb-info"><b>打轴模式</b><span id="tap-line-text"></span></div>
         <button class="btn-tap" id="tap-btn">${MS.icon('tap', 16)} <span>打轴</span> <kbd class="kbd">T</kbd></button>
         <button class="icon-btn" id="tap-close" title="退出打轴 (Esc)">${MS.icon('close', 14)}</button>`;
       page.appendChild(el);
       this._tapEl = el;
+      MS.queueGlassRefresh && MS.queueGlassRefresh();
       el.querySelector('#tap-btn').addEventListener('click', () => this.tapPress(MS.audio.time()));
       el.querySelector('#tap-close').addEventListener('click', () => this.toggleTap(false));
       this.updateTapBanner();
     },
 
-    hideTapBanner() { if (this._tapEl) { this._tapEl.remove(); this._tapEl = null; } },
+    hideTapBanner() { if (this._tapEl) { this._tapEl.remove(); this._tapEl = null; MS.queueGlassRefresh && MS.queueGlassRefresh(); } },
 
     updateTapBanner() {
       if (!this._tapEl) return;

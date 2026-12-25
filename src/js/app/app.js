@@ -87,6 +87,7 @@
       window.addEventListener('dragover', (e) => { e.preventDefault(); });
       window.addEventListener('drop', (e) => { e.preventDefault(); });
 
+      if (MS.queueGlassRefresh) MS.queueGlassRefresh();
       window.__appReady = true;
       console.log('[app] ready', this.info && this.info.version);
       void T;
@@ -128,9 +129,19 @@
       rootStyle.setProperty('--accent-hover', U.mixHex(acc, '#ffffff', 0.22));
       rootStyle.setProperty('--accent-press', U.mixHex(acc, '#000000', 0.16));
       rootStyle.setProperty('--accent-soft', U.rgba(acc, 0.18));
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', eff === 'dark' ? '#161618' : '#f5f5f7');
+      // 同步 Liquid Glass 品牌染色（每条 bar 唯一的染色元素都用它）
+      rootStyle.setProperty('--lg-tint', acc);
+      rootStyle.setProperty('--lg-tint-hover', U.mixHex(acc, '#ffffff', 0.22));
+      rootStyle.setProperty('--lg-tint-soft', U.rgba(acc, 0.18));
+      // 无障碍：减少透明度 / 减少动态效果（同步到 <html>，CSS 与折射脚本均会读取）
+      const rt = !!S.settings.reduceTransparency;
+      const rm = !!S.settings.reduceMotion;
+      document.documentElement.setAttribute('data-reduce-transparency', rt ? 'true' : 'false');
+      document.documentElement.setAttribute('data-reduce-motion', rm ? 'true' : 'false');
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', eff === 'dark' ? '#0e0e12' : '#f2f2f7');
       MS.bus.emit('theme:change', eff);
       if (MS.timeline && MS.timeline.readColors) { MS.timeline.readColors(); MS.timeline.draw(); }
+      MS.queueGlassRefresh && MS.queueGlassRefresh();
     },
     setTheme(t) {
       S.settings.theme = t; S.saveSettings(); this.applyTheme(); this.syncChrome();

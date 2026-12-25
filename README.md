@@ -1,17 +1,17 @@
-# Melody Studio Pro 2.3.2
+# Melody Studio Pro 2.4.0
 
-> 轻量化本地音乐编辑器 · 多轨编排（DAW） + 多格式歌词引擎 + 本地语音转歌词（ASR） + 歌词对齐 + 在线歌词源（SPW-Lyrics 整合） + 钢琴卷帘 + 混音台 + Apple 风格歌词舞台
+> 轻量化本地音乐编辑器 · **Apple Liquid Glass 液态玻璃界面（2.4.0）** + 多轨编排（DAW） + 多格式歌词引擎 + 本地语音转歌词（ASR） + 歌词对齐 + 在线歌词源（SPW-Lyrics 整合） + 钢琴卷帘 + 混音台 + 歌词舞台
 > Electron 桌面应用（Windows 优先，macOS 也可打包），全部音频解析、歌词解析、标签读写都在本地完成；仅在开启歌词对齐的「在线歌词源」或手动在线检索时才会联网获取歌词文本，音频文件绝不上传。
 
-## 📦 下载与安装（Windows x64 · 2.3.2）
+## 📦 下载与安装（Windows x64 · 2.4.0）
 
 | 文件 | 大小 | 说明 |
 | --- | --- | --- |
-| [Melody Studio Pro 2.3.2 安装包](https://aka.doubaocdn.com/s/Qa3AupfSIx) | 约 543 MB | NSIS 安装程序，已内嵌 ffmpeg、whisper.cpp + Whisper Base、SPW 离线 AI 打轴（HTDemucs + HubertFA）模型与运行时（2.3.2 新版，支持人声/伴奏分离导出） |
-| [Melody Studio Pro 2.3.2 免安装版 ZIP](https://aka.doubaocdn.com/s/U4pM2RVkqx) | 约 646 MB | 解压即用 |
-| [SHA256 校验和](https://aka.doubaocdn.com/s/OQ2LBw6e8X) | — | 2.3.2 安装包 / ZIP / 源码包校验值 |
+| [Melody Studio Pro 2.4.0 安装包](https://aka.doubaocdn.com/s/rjkxQiEXOd) | 约 543 MB | NSIS 安装程序，已内嵌 ffmpeg、whisper.cpp + Whisper Base、SPW 离线 AI 打轴（HTDemucs + HubertFA）模型与运行时；**2.4.0 全新 Liquid Glass 液态玻璃界面** |
+| [Melody Studio Pro 2.4.0 免安装版 ZIP](https://aka.doubaocdn.com/s/YKmfaa5Br7) | 约 646 MB | 解压即用 |
+| [SHA256 校验和](https://aka.doubaocdn.com/s/WOKCEB58tb) | — | 2.4.0 安装包 / ZIP / 源码包校验值 |
 
-> 本仓库仅提交源码、文档与脚本（约 2 MB 文本）；`resources/` 下的模型、ffmpeg、whisper 与 SPW 推理程序体积约 900 MB，因 GitHub 仓库大小限制不纳入 Git，已随上述安装包 / 免安装版分发。源码运行所需依赖与放置方式见下方「运行」与 `resources/README.txt`。
+> 仓库同时包含 `resources/` 下大体积二进制的分片（受 GitHub 单文件 100 MB 限制，已拆为 `.partNNN`）：克隆后执行 `node tools/restore-resources.js` 即可按 SHA-256 还原 ffmpeg / whisper / SPW 模型与推理程序；也可以直接下载上方安装包或免安装版。
 
 ![主界面（深色）](docs/screenshots/main-dark.png)
 
@@ -19,6 +19,7 @@
 
 | 模块 | 能力 |
 | --- | --- |
+| **Liquid Glass 液态玻璃界面（2.4.0 新）** | 全界面升级为 Apple Liquid Glass（基于单一 `liquid-glass` v2.0 规范）：玻璃只用于标题栏、浮动走带坞、侧栏、检查器、状态栏与菜单/面板/Toast/舞台控件等**浮动功能层**，时间轴、轨道、检查器卡片、歌词行、混音台通道等**内容层保持实色**保证可读性；顶栏/走带坞/菜单/Sheet/Toast 启用真折射（`refraction.js` 位移 + RGB 色散 + 边缘高光 + 顶部 sheen，自动清理 SVG filter），子菜单遵守「玻璃不叠玻璃」改实色；完整深浅色令牌 + 强调色跟随（`color-mix`）；Apple 分段控件、开关、胶囊按钮、旋钮与推子重绘；支持系统 + 应用内「减少透明度 / 减少动态效果」双开关与 `prefers-contrast` 高对比度、无 `backdrop-filter` 不透明兜底；100 个接口命令与全部既有功能零回归 |
 | **多轨编排** | 音频轨 / MIDI 轨 / 歌词轨；增删改、颜色标记、静音 M、独奏 S、锁定、录音预备 ●、音量、音轨分组；片段拖拽 / 移动 / 切割 / 复制 / 粘贴 / 删除 / 变速（0.5×～2× 磁带变速，在检查器调节）/ 淡入淡出 / 音量包络（点击添加节点，拖动调节）/ 循环选区 |
 | **时间轴** | 小节 + 秒双刻度标尺、标记点（前奏/主歌/副歌…，点击跳转、右键改名删除）、循环区间、网格吸附（1/16～1/2 拍）、**磁吸对齐轴**（拖动/裁剪片段与歌词行时自动吸附播放头、循环区边缘、标记点，以及其他片段/歌词行的起止边缘，并显示黄色参考线与目标标签；按住 Shift 临时绕过）、缩放（Ctrl+滚轮 / 滑杆 / 适应全曲）、跟随播放头、横向滚动条 |
 | **波形 / 频谱** | 波形视图与频谱视图一键切换，方便找人声、找静音位置；素材缩略图与轨道波形都为本地 Canvas 实时绘制 |
@@ -39,9 +40,11 @@
 | **歌词舞台** | 全屏 Apple Music 风格歌词舞台：逐行高亮、逐字卡拉 OK 填充、双语翻译、模糊封面背景、字体 / 字号 / 颜色 / 对齐 / 行距自定义；支持 `F` 一键打开 |
 | **内置组件** | 安装包**内置 ffmpeg 7.1.1**（MP3/FLAC/OGG/Opus/M4A 导出与标签复写）与 **whisper.cpp v1.7.6 + Whisper Base 模型**（离线语音识别转歌词），并内嵌 **SPW-Lyrics 离线打轴引擎（HTDemucs + HubertFA 两个 ONNX 模型与运行时）**，装完即用，无需另装任何组件；也支持替换/导入其它 ggml 模型 |
 | **应用接口（API）** | 本地 HTTP/JSON API（`127.0.0.1:17320`，默认开启，仅本机可访问，可选 Token）：**100 个接口命令**覆盖全部功能；提供 `tools/msp-cli.js` 命令行与 `docs/API.md` 调用说明（含 curl / PowerShell / CLI 示例与全部命令参数）；界面「设置 → 应用接口」可查看状态/复制示例/改端口与开关 |
-| **体验** | 深色 / 浅色 / 跟随系统；Apple Design 风格视觉（SF / PingFang 字体、毛玻璃材质、弹簧动画、`prefers-reduced-motion`）；7 大菜单（文件/编辑/轨道/效果/歌词/视图/设置）+ 命令面板（Ctrl/⌘+K）；40 项可自定义快捷键；完整撤销/重做 |
+| **体验** | 深色 / 浅色 / 跟随系统；Apple Design + Liquid Glass 液态玻璃 v2.0 视觉（SF / PingFang 字体、真背景模糊与折射、不均匀 rim 与内高光、弹簧动画、`prefers-reduced-motion` / `prefers-reduced-transparency` 与应用内双开关）；7 大菜单（文件/编辑/轨道/效果/歌词/视图/设置）+ 命令面板（Ctrl/⌘+K）；40 项可自定义快捷键；完整撤销/重做 |
 
 ![主界面（浅色）](docs/screenshots/main-light.png)
+
+![液态玻璃外观设置](docs/screenshots/settings.png)
 
 ![歌词舞台](docs/screenshots/lyrics-stage.png)
 
@@ -77,7 +80,7 @@ npm start -- "samples/示例工程.mep"
 ### 打包 Windows 安装包
 
 ```bash
-# NSIS 安装程序（release/Melody Studio Pro Setup 2.3.2.exe，含内置 ffmpeg / whisper / 模型）
+# NSIS 安装程序（release/Melody Studio Pro Setup 2.4.0.exe，含内置 ffmpeg / whisper / 模型）
 set ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/
 npm run dist
 
@@ -90,8 +93,6 @@ npm run dist:mac
 ```
 
 打包产物在 `release/`。`resources/` 目录会原样复制进安装包的 `resources/`（内置 ffmpeg、whisper.cpp 与 Base 模型）；`tools/msp-cli.*` 与 `docs/API.md` 也会复制到 `安装目录/resources/tools/` 与 `resources/docs/`。
-
-> 仓库不含 `resources/` 下的大体积二进制（ffmpeg / whisper / SPW 模型与推理程序，约 900 MB）；从源码打包前请从安装包/免安装版复制对应目录，或按 `resources/README.txt` 的说明放置。
 
 ## 🧩 内置本地组件（2.1 开箱即用）
 
@@ -166,9 +167,10 @@ melody-studio-pro/
 │  └─ trad-simp.js       # 与对齐引擎同源的繁简映射表（主进程复用）
 ├─ src/
 │  ├─ index.html         # 单页外壳（标题栏 / 走带条 / 三栏工作区 / 底部面板 / 状态栏）
-│  ├─ css/               # tokens(Apple 深浅色令牌) · base · shell · arrange · panels
+│  ├─ css/               # liquid-glass(v2 vendored) · tokens · base · shell · arrange · panels · liquid(液态玻璃设计层)
 │  └─ js/
-│     ├─ core/           # util（DOM/图标/Toast/Sheet/菜单/格式化）· state（工程模型/设置）· meta（V0 清理/元信息自动填充）
+│     ├─ core/           # util（DOM/图标/Toast/Sheet/菜单/格式化/glass 折射增强）· state（工程模型/设置）· meta（V0 清理/元信息自动填充）
+│     ├─ vendor/         # liquid-glass.js（拖拽/按压/开关等交互）· refraction.js（位移折射 SVG filter，含 reduce 识别与节点回收）
 │     ├─ audio/          # engine（WebAudio 多轨引擎、走带、录音、节拍器、离线混缩、降噪、频谱）
 │     │                  # wav（WAV 编解码）· midi（SMF 解析 + 10 种合成音色）
 │     ├─ lyrics/         # formats（LRC/A2/SRT/VTT/TTML/YRC/QRC/KRC/TXT 解析+序列化+校验+偏移）
@@ -253,13 +255,14 @@ xvfb-run -a ./node_modules/.bin/electron . --no-sandbox --disable-gpu --eval="$P
 
 ## 📝 设计说明
 
-- **Apple Design**：系统字体栈（SF Pro / PingFang SC）、紧凑的信息层级、克制的分隔线与 4–12px 圆角、材质（`backdrop-filter`）、统一 0.22s 弹簧过渡、`:focus-visible` 键盘焦点、减少动态效果（`prefers-reduced-motion`）与降低透明度（`prefers-reduced-transparency`）适配。
+- **Apple Design + Liquid Glass v2.0**：系统字体栈（SF Pro / PingFang SC）、紧凑信息层级、胶囊按钮 / 分段控件 / 开关 / 旋钮 / 推子；玻璃只铺在浮动功能层（标题栏、走带坞、侧栏、检查器、状态栏、菜单、Sheet、Toast、舞台控件），内容层保持实色不叠玻璃；`backdrop-filter` + `refraction.js` 真折射 + 不均匀 rim + 顶部 sheen + 内高光；统一 0.22s 弹簧过渡、`:focus-visible` 键盘焦点；「设置 → 外观」与系统级 `prefers-reduced-motion` / `prefers-reduced-transparency` 双通道降级（不透明实色替身 + 关闭折射/动画）、`prefers-contrast: more` 高对比度、`@supports not (backdrop-filter)` 兜底。
 - **布局对标 Logic Pro / Audition**：顶部标题栏 + 菜单栏；走带 LCD（时间码 / 小节拍 / TEMPO / 拍号 / 调性）+ 走带按钮；左侧素材库 / 标记；中央多轨编排区（小节标尺 + 轨道头 + 片段 + 循环选区）；下方可折叠面板（歌词编辑器 / 钢琴卷帘 / 混音台）；右侧上下文检查器（音轨 / 片段 / 工程）。
 - **数据安全**：编辑歌词 / 片段参数前自动 checkpoint，60s 自动快照（最多 8 份，可恢复）；写回原文件采用临时文件读回校验 + 原子替换事务式写入（失败不改原文件）；工程打包把素材复制到工程目录内，避免绝对路径失效。
 - **本地优先**：音频解析、歌词解析、标签读写、whisper 识别全部在本地完成；仅在主动点击「下载模型」、手动在线歌词检索，或歌词对齐面板开启「在线歌词源」时才联网请求歌词文本接口（音频文件不上传）。
 - **已知限制**：KRC 只读导入（加密格式不提供导出）；APEv2 只读；片段变速为磁带变速（同时改变音高与时长），不提供时间拉伸不变调；应用接口仅监听本机回环地址，默认不开放局域网/远程访问。
 - **2.1.0 更新**：修复顶部走带条「吸附」chip 与「+新建轨」错位；修复歌词面板载入内嵌歌词后显示空状态/「歌词 0 行」（全选删除保护 + 多选高亮 + 底部 crumb 同步）；安装包内置 ffmpeg 7.1.1、whisper.cpp v1.7.6 与 Whisper Base 模型；新增应用接口（91 个命令）与 `tools/msp-cli.js`、`docs/API.md`；「设置 → 应用接口」面板。
 - **2.2.0 新增**：歌词对齐（模型时间轴 × 内嵌歌词权重融合 × 人声 onset/能量对齐，支持单曲与批量）；新增 API `lyrics.align` / `lyrics.alignBatch`（共 93 个命令）。
+- **2.4.0 新增（Liquid Glass 液态玻璃界面）**：接入单一 `liquid-glass` v2.0 规范（vendored `src/css/liquid-glass.css`、`src/js/vendor/liquid-glass.js`、`refraction.js` 并适配 `data-reduce-transparency` / 动态节点回收），新增 `src/css/liquid.css` 设计层：重新定义深浅色令牌与浮层材质；标题栏 / 走带坞 / 侧栏 / 检查器 / 状态栏玻璃化，走带坞改为浮动圆角玻璃 dock；底部面板改为浮动圆角实色卡片；检查器分区卡片化；Apple 风格分段控件 / 开关 / 滑块 / 输入框 / 旋钮 / 推子 / 混音台通道 / 舞台玻璃控件 / Toast / 菜单 / Sheet 全部重绘；菜单与 Sheet 启用真折射（子菜单实色不叠玻璃）；歌词舞台顶部按钮与关闭按钮 clear 玻璃；Toast 在舞台打开时上移避免遮挡播放控制；「设置 → 外观」新增「减少透明度」「减少动态效果」开关并持久化，外观文案更新；修复检查器双列字段标签截断、设置页宽控件宽度、混音台通道条在 292px 面板内被压缩裁切的问题；更新 README 深/浅色、舞台与设置截图；接口仍为 100 个命令、全部功能零回归。
 - **2.3.2 新增与修复**：① 标题清洗：导入、写回、元数据补全统一去掉 `(V0)`/`[V0]`/`【V0】` 与「歌手 -」前缀（`MS.meta`），已有脏标题在下次写回时自动修正；② 自动填右侧：导入音频后立即用本地标签填写右侧「工程 · 歌曲信息」，再后台在线补全缺失字段与封面，工程名为「未命名工程」时自动改为歌名；③ 歌词对齐全自动：对齐面板默认引擎为「SPW 全自动打轴」，单曲/批量按钮改为「全自动对齐 / 全自动批量对齐」，一键完成在线歌词→打轴→应用→写回，手动预览仍可切到 Whisper；④ 人声/伴奏独立音量：新增 `src/js/app/stems.js`，SPW 分离结果保存为 `vocals.wav` / `accompaniment.wav` 并生成「人声」「伴奏」两轨（混音台各有推子、声像、M/S），混音台工具条新增「分离人声 / 伴奏」；⑤ 新增 100 个 API 命令（`stems.separate`，`lyrics.autoAlign` 新增 `separateStems`），写回改用事务式 `writeResultBack`；⑥ Windows 重新冻结 `msp-spw-align.exe`（支持 `--stems-dir` / `--stems-only`）。
 - **2.3.1 修复与新增**：① 覆盖写回改为「读源标签 → 非空字段覆盖 → 临时文件写入 → 读回校验 → 原子替换」，不再生成永久 `.bak`，空白/占位工程名不再把歌曲标题写成「未命名工程」，写回预览可查看最终标题/歌手/专辑/封面，并支持在线补全缺失歌曲信息；② 混音台通道条固定宽度与声像滑杆自适应，修复主输出/人声伴奏条滑块溢出；③ 对齐面板新增「全自动打轴」（SPW 在线歌词匹配 → 离线打轴 → 自动应用 → 可批量写回歌曲信息与歌词）及 API `lyrics.autoAlign`（第 99 个命令）；④ 拖动标尺播放头靠近画布左右边缘时工作区自动加速滚动跟随；⑤ 歌词工具栏新增显眼「清空」按钮（歌词轨右键菜单同步提供），一次清空歌词、来源与当前行；⑥ 重新冻结 `msp-spw-align.exe`（Windows，Python 3.12 + ONNX Runtime），CLI 输出逐字 `words` 与 `wordTimed`。
 - **2.3.0 新增（SPW-Lyrics 整合）**：新增 `electron/online-lyrics.js` + `lyrics-providers.js` + `lyrics-text.js`，整合 12 个在线歌词源（AMLL / QQ / 酷狗 / 网易云 / LunaBeat / Unison / LRCLIB / 汽水 / 酷我 / Apple·lrc.red / PetitLyrics / LrcShare*）与 MusicBrainz 元数据；移植 MatchEngine 录音匹配硬门槛与 LyricsQualityRanking 质量排序、歌词清洗与多格式解码；歌词对齐（单曲 + 批量）默认启用在线歌词，并与本地内嵌歌词按质量比较、在本地歌词与 ASR 错配时自动切换；新增 API `lyrics.onlineSources` / `lyrics.onlineSearch` / `lyrics.onlineFetch` / `lyrics.onlineResolve`（当时共 98 个命令）；对齐面板新增「在线歌词源」开关与策略（更优才采用 / 在线优先 / 仅本地缺失时）及来源徽标。另将 SPW-Lyrics 的离线打轴模型 **HTDemucs 人声分离**（`htdemucs_embedded.onnx`，180.5MB）与 **HubertFA 歌声对齐 + 词典**（`1218_hfa_model_new_dict`，415.2MB）连同 ONNX Runtime 运行时（`msp-spw-align.exe` + `_internal`，约 109MB）内嵌到 `resources/spw/`；对齐面板新增「对齐引擎」可选 SPW 离线 AI 打轴，新增 API `lyrics.spwInfo`（第 98 个命令），`lyrics.align`/`lyrics.alignBatch` 新增 `engine: "spw"` 与 `spwLead` 参数；详见 `docs/SPW-LYRICS.md` 第 6 节。
@@ -268,4 +271,4 @@ xvfb-run -a ./node_modules/.bin/electron . --no-sandbox --disable-gpu --eval="$P
 
 ## 📄 许可
 
-[MIT License](LICENSE) · 第三方组件与模型许可见 `resources/README.txt` 与 `docs/SPW-LYRICS.md`。
+MIT License

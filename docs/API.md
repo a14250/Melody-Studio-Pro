@@ -1,8 +1,10 @@
 # Melody Studio Pro · 应用接口（Application API）调用说明
 
-> 适用版本：**Melody Studio Pro 2.3.2**（Windows 安装版 / 免安装版）
+> 适用版本：**Melody Studio Pro 2.4.0**（Windows 安装版 / 免安装版）
 > 接口形态：本机 HTTP + JSON（默认 `http://127.0.0.1:17320`），随软件启动自动开启
 > 覆盖范围：**100 个接口命令**，覆盖工程、素材、音轨/分组、音频片段、MIDI/钢琴卷帘、走带播放、歌词（含多格式内嵌歌词读写、SPW-Lyrics 12 源在线歌词检索/匹配/质量排序）、本地语音识别（内置 whisper.cpp）、混缩/分轨/选区导出、容器标签读写、标记点、界面与设置等**全部功能**。
+> 2.4.0 新增：界面升级为 Apple Liquid Glass 液态玻璃设计（基于 `liquid-glass` v2.0），仅影响渲染层视觉与外观设置，**100 个接口命令的名称、参数与返回结构保持不变**；新增外观设置项 `reduceTransparency` / `reduceMotion`。
+>
 > 2.3.2 新增：`stems.separate`（第 100 个命令，HTDemucs 人声/伴奏分离为独立音轨）；`lyrics.autoAlign` 新增 `separateStems`；导入 / 对齐 / 写回统一清理标题里的 `(V0)`/`[V0]` 与「歌手 -」前缀并自动填右侧歌曲信息；对齐面板默认引擎改为「SPW 全自动打轴」。
 
 ---
@@ -27,7 +29,7 @@ curl http://127.0.0.1:17320/api/health
 {
   "ok": true,
   "app": "Melody Studio Pro",
-  "version": "2.3.2",
+  "version": "2.4.0",
   "pid": 23456,
   "uptime": 12.3,
   "time": "2026-12-23T04:00:00.000Z",

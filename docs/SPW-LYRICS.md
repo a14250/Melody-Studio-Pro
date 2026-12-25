@@ -1,4 +1,4 @@
-# SPW-Lyrics 整合说明（Melody Studio Pro 2.3.2）
+# SPW-Lyrics 整合说明（Melody Studio Pro 2.4.0）
 
 > 本文说明 Melody Studio Pro 如何整合 [GaBoron/SPW-Lyrics](https://github.com/GaBoron/SPW-Lyrics) 的逻辑与音乐源，包括源清单、匹配与质量排序算法、支持的解码格式、在对齐/批量/UI/API 中的接入方式、缓存与限制。
 
@@ -159,7 +159,7 @@ $body = @{ command = 'lyrics.onlineResolve'; args = @{ title = '二十岁的某�
 Invoke-RestMethod -Method Post -Uri http://127.0.0.1:17320/api/execute -ContentType 'application/json; charset=utf-8' -Body $body
 ```
 
-完整端点、错误码与参数说明见 [`docs/API.md`](API.md)（2.3.2 / 100 个命令，含第 99 命令 `lyrics.autoAlign`、第 100 命令 `stems.separate`）。
+完整端点、错误码与参数说明见 [`docs/API.md`](API.md)（2.4.0 / 100 个命令，含第 99 命令 `lyrics.autoAlign`、第 100 命令 `stems.separate`）。
 
 ## 6. SPW 离线 AI 打轴引擎（HubertFA + HTDemucs，内嵌）
 

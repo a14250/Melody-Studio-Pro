@@ -27,7 +27,7 @@
         <div class="stage-tint"></div>
         <div class="stage-grain"></div>
         <div class="stage-top">
-          <button class="stage-close" id="stage-close" title="收起歌词舞台 (Esc)">${MS.icon('chevronDown', 18)}</button>
+          <button class="stage-close" id="stage-close" data-refract="1" data-refract-bezel="16" data-refract-blur="6" data-refract-dispersion="0.06" title="收起歌词舞台 (Esc)">${MS.icon('chevronDown', 18)}</button>
           <div class="stage-track">
             <img class="stage-cover" id="stage-cover" alt="">
             <div class="stage-meta">
@@ -36,9 +36,9 @@
             </div>
           </div>
           <div class="stage-tools">
-            <button class="stage-tool" id="stage-trans">${MS.icon('translate', 14)} 翻译</button>
-            <button class="stage-tool" id="stage-kar">${MS.icon('sparkles', 14)} 逐字</button>
-            <button class="stage-tool" id="stage-tool-style">${MS.icon('palette', 14)} 样式</button>
+            <button class="stage-tool" id="stage-trans" data-refract="1" data-refract-bezel="14" data-refract-blur="6" data-refract-dispersion="0.06">${MS.icon('translate', 14)} 翻译</button>
+            <button class="stage-tool" id="stage-kar" data-refract="1" data-refract-bezel="14" data-refract-blur="6" data-refract-dispersion="0.06">${MS.icon('sparkles', 14)} 逐字</button>
+            <button class="stage-tool" id="stage-tool-style" data-refract="1" data-refract-bezel="14" data-refract-blur="6" data-refract-dispersion="0.06">${MS.icon('palette', 14)} 样式</button>
           </div>
         </div>
         <div class="stage-lyrics" id="stage-lyrics"><div class="stage-lines" id="stage-lines"></div></div>
@@ -56,6 +56,7 @@
         </div>`;
       this.root.appendChild(stage);
       this.stage = stage;
+      MS.queueGlassRefresh && MS.queueGlassRefresh();
       const $ = (s) => stage.querySelector(s);
       this.els = {
         bg: $('#stage-bg'), cover: $('#stage-cover'), title: $('#stage-title'), artist: $('#stage-artist'),

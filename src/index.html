@@ -5,12 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; img-src 'self' data: blob: file:; media-src 'self' data: blob: file:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:;">
   <title>Melody Studio Pro</title>
-  <meta name="theme-color" content="#161618">
+  <meta name="theme-color" content="#0e0e12">
+  <link rel="stylesheet" href="css/liquid-glass.css">
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/shell.css">
   <link rel="stylesheet" href="css/arrange.css">
   <link rel="stylesheet" href="css/panels.css">
+  <link rel="stylesheet" href="css/liquid.css">
   <style>
     /* 拖拽指示线（timeline.js 动态创建） */
     .drop-indicator { position: absolute; pointer-events: none; z-index: 6; border-left: 1.5px dashed var(--accent); border-right: 1.5px dashed var(--accent); border-radius: 4px; display: none; }
@@ -20,23 +22,23 @@
     .tf-playhead-btn { display: none; }
 
     /* 歌词对齐面板（2.2.0） */
-    .align-preview { border-radius: 12px; background: rgba(255,255,255,.035); border: 1px solid var(--line, rgba(255,255,255,.08)); max-height: 196px; overflow: auto; margin-top: 6px; }
-    .align-row { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px solid rgba(255,255,255,.05); font-size: 12px; }
+    .align-preview { border-radius: 12px; background: var(--bg-input); border: 1px solid var(--border); max-height: 196px; overflow: auto; margin-top: 6px; }
+    .align-row { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--separator); font-size: 12px; }
     .align-row:last-child { border-bottom: 0; }
-    .align-row:hover { background: rgba(255,255,255,.045); }
+    .align-row:hover { background: var(--bg-hover); }
     .align-row .ar-t { font-variant-numeric: tabular-nums; color: var(--text-3); width: 134px; flex: none; font-size: 11px; letter-spacing: -.01em; }
     .align-row .ar-x { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-1); }
-    .align-badge { font-size: 10px; padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,.08); color: var(--text-2); flex: none; }
+    .align-badge { font-size: 10.5px; padding: 2px 7px; border-radius: 999px; background: var(--bg-input); color: var(--text-2); flex: none; }
     .align-badge.asr { background: rgba(10,132,255,.18); color: #64b5ff; }
     .align-badge.local { background: rgba(48,209,88,.16); color: #4cd964; }
     .align-badge.interp { background: rgba(255,159,10,.18); color: #ffb340; }
     .align-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; justify-content: flex-end; }
-    .align-chip { font-size: 11px; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,.07); color: var(--text-2); }
+    .align-chip { font-size: 11px; padding: 3px 9px; border-radius: 999px; background: var(--bg-input); color: var(--text-2); }
     .align-chip.good { background: rgba(48,209,88,.15); color: #4cd964; }
     .align-chip.warn { background: rgba(255,159,10,.15); color: #ffb340; }
-    .align-list { display: flex; flex-direction: column; gap: 2px; max-height: 200px; overflow: auto; border-radius: 12px; border: 1px solid var(--line, rgba(255,255,255,.08)); background: rgba(255,255,255,.02); padding: 4px; }
+    .align-list { display: flex; flex-direction: column; gap: 2px; max-height: 200px; overflow: auto; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-input); padding: 4px; }
     .align-asset-row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 9px; font-size: 12.5px; }
-    .align-asset-row:hover { background: rgba(255,255,255,.045); }
+    .align-asset-row:hover { background: var(--bg-hover); }
     .align-asset-row input { accent-color: var(--accent); }
     .align-asset-row .ar-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     input[type=range].align-range { width: 150px; accent-color: var(--accent); height: 4px; }
@@ -50,11 +52,11 @@
     .tb-appicon svg { display: block; }
   </style>
 </head>
-<body>
+<body class="lg">
 <div id="app">
 
   <!-- ======================= 标题栏 ======================= -->
-  <header id="titlebar">
+  <header id="titlebar" data-refract="0.55" data-refract-bezel="10" data-refract-blur="26" data-refract-dispersion="0.02">
     <div class="tb-left" style="display:flex;align-items:center;min-width:0">
       <div class="traffic-lights">
         <button class="tl tl-close" id="win-close" title="关闭"></button>
@@ -94,7 +96,7 @@
   </header>
 
   <!-- ======================= 走带控制条 ======================= -->
-  <div id="controlbar">
+  <div id="controlbar" data-refract="0.7" data-refract-bezel="18" data-refract-blur="24" data-refract-dispersion="0.04">
     <div class="cb-left">
       <button class="cb-tool active" id="tool-select" data-icon="locate" data-icon-size="16" title="选择 / 移动工具"></button>
       <button class="cb-tool" id="tool-cut" data-icon="scissors" data-icon-size="16" title="在播放头处分割所选片段 (Ctrl+E)"></button>
@@ -110,9 +112,9 @@
           <div class="lcd-sub" id="lcd-bars">1 1 1</div>
         </div>
         <div class="lcd-cells">
-          <div class="lcd-cell" id="lcd-tempo" title="点击修改工程速度 BPM"><b id="lcd-bpm">120</b><span class="lcd-k">TEMPO</span></div>
+          <div class="lcd-cell" id="lcd-tempo" title="点击修改工程速度 BPM"><b id="lcd-bpm">120</b><span class="lcd-k">速度</span></div>
           <div class="lcd-cell" id="lcd-ts" title="点击修改拍号"><b id="lcd-ts-val">4/4</b><span class="lcd-k">拍号</span></div>
-          <div class="lcd-cell" id="lcd-key" title="点击修改调性"><b id="lcd-key-v">C</b><span class="lcd-k">KEY</span></div>
+          <div class="lcd-cell" id="lcd-key" title="点击修改调性"><b id="lcd-key-v">C</b><span class="lcd-k">调性</span></div>
         </div>
       </div>
 
@@ -338,6 +340,9 @@
 <div id="toast-wrap"></div>
 
 <!-- 脚本（经典脚本，按依赖顺序加载） -->
+<!-- Liquid Glass v2 资产（refraction.js 真折射 / liquid-glass.js 镜头与弹层） -->
+<script src="js/vendor/refraction.js"></script>
+<script src="js/vendor/liquid-glass.js"></script>
 <script src="js/core/util.js"></script>
 <script src="js/core/state.js"></script>
 <script src="js/core/meta.js"></script>

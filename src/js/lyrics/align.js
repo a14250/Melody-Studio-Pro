@@ -1238,7 +1238,7 @@
   }
 
   MS.lyricsAlign = {
-    version: '2.3.2',
+    version: '2.4.0',
     norm, tradToSimp, sim, cleanEmbedded, cleanAsr, dpMatch, findGaps, affineConsistency,
     analyzeBuffer, snapStart, refineEnd, alignCore, readEmbedded, parseEmbeddedRaw, runSliceAsr,
     alignAsset, alignBatch, cancelBatch
